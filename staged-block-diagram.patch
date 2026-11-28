@@ -1,0 +1,671 @@
+diff --git a/artifacts/file_generation/ttl=63d/intermediate/gospel_flow_pr_work/diagram.js b/diagram.js
+new file mode 100644
+index 0000000..c8793db
+--- /dev/null
++++ b/diagram.js
+@@ -0,0 +1,109 @@
++(function () {
++    var NODE_MAP = {
++        P0:      { phase: 0, qs: [1], rebut: false },
++        ROUTE:   { phase: 0, qs: [1], rebut: false },
++        EXIT:    { phase: 0, qs: [],  rebut: true  },
++        SKIP:    { phase: 3, qs: [17, 21], rebut: true },
++        P1a:     { phase: 1, qs: [2, 3, 4, 5, 6], rebut: false },
++        P1b:     { phase: 1, qs: [7], rebut: true  },
++        P1c:     { phase: 1, qs: [8], rebut: true  },
++        P1d:     { phase: 1, qs: [9], rebut: true  },
++        T1:      { phase: 1, qs: [6, 8, 9], rebut: false },
++        DETOUR1: { phase: 1, qs: [],  rebut: true  },
++        P2a:     { phase: 2, qs: [10, 11, 14], rebut: false },
++        P2b:     { phase: 2, qs: [13, 15], rebut: true },
++        T2a:     { phase: 2, qs: [12, 13, 15], rebut: false },
++        P2c:     { phase: 2, qs: [16], rebut: false },
++        T2b:     { phase: 2, qs: [11, 16], rebut: false },
++        RETRY:   { phase: 2, qs: [10, 11, 13, 14], rebut: true },
++        VERIFY:  { phase: 3, qs: [17, 18, 19, 20, 21, 22, 23], rebut: false },
++        GATE3:   { phase: 3, qs: [17, 19, 23], rebut: true },
++        T3:      { phase: 4, qs: [24, 30, 31], rebut: false },
++        HABITS:  { phase: 4, qs: [25, 26, 27, 28, 29], rebut: false },
++        MISSION: { phase: 4, qs: [32, 33], rebut: false },
++        Q34:     { phase: 4, qs: [34], rebut: false }
++    };
++
++    var pills = document.querySelectorAll('#diagramStagePills .diagram-pill');
++    var groups = document.querySelectorAll('.diagram-svg .stage-group');
++    var nodes = document.querySelectorAll('.diagram-svg .block-node');
++    var panels = document.querySelectorAll('.phase-section[data-phase-panel]');
++    var firstNodeByPhase = ['P0', 'P1a', 'P2a', 'VERIFY', 'T3'];
++
++    function clearSpotlights() {
++        document.querySelectorAll('.question-row.is-spotlight').forEach(function (el) {
++            el.classList.remove('is-spotlight');
++        });
++        document.querySelectorAll('.rebuttal-card.is-spotlight').forEach(function (el) {
++            el.classList.remove('is-spotlight');
++        });
++    }
++
++    function showPhase(stage) {
++        pills.forEach(function (p) {
++            p.classList.toggle('is-active', p.dataset.stage === String(stage));
++        });
++        groups.forEach(function (g) {
++            g.classList.toggle('is-dimmed', stage !== 'all' && g.dataset.stageGroup !== String(stage));
++        });
++        panels.forEach(function (sec) {
++            sec.classList.toggle('is-hidden-panel', stage !== 'all' && sec.dataset.phasePanel !== String(stage));
++        });
++    }
++
++    function selectNode(nodeId, scrollIntoView) {
++        var cfg = NODE_MAP[nodeId];
++        if (!cfg) return;
++
++        nodes.forEach(function (n) {
++            n.classList.toggle('is-selected', n.dataset.node === nodeId);
++        });
++
++        showPhase(cfg.phase);
++        clearSpotlights();
++
++        var sec = document.getElementById('phase-' + cfg.phase);
++        if (!sec) return;
++
++        if (cfg.qs.length > 0) {
++            sec.querySelectorAll('.question-row').forEach(function (row) {
++                var badge = row.querySelector('.q-badge');
++                if (!badge) return;
++                var qNum = Number(badge.textContent.trim());
++                if (cfg.qs.indexOf(qNum) !== -1) {
++                    row.classList.add('is-spotlight');
++                }
++            });
++        }
++        if (cfg.rebut) {
++            var card = sec.querySelector('.rebuttal-card');
++            if (card) card.classList.add('is-spotlight');
++        }
++
++        if (scrollIntoView) {
++            sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
++        }
++    }
++
++    pills.forEach(function (pill) {
++        pill.addEventListener('click', function () {
++            var st = pill.dataset.stage;
++            clearSpotlights();
++            if (st === 'all') {
++                nodes.forEach(function (n) { n.classList.remove('is-selected'); });
++                showPhase('all');
++            } else {
++                selectNode(firstNodeByPhase[Number(st)], false);
++            }
++        });
++    });
++
++    nodes.forEach(function (node) {
++        node.addEventListener('click', function () {
++            selectNode(node.dataset.node, true);
++        });
++    });
++
++    // Boot cleanly on Phase 0 (single-source-of-truth view)
++    selectNode('P0', false);
++})();
+diff --git a/index.html b/index.html
+index 5ea4fb7..d860456 100644
+--- a/index.html
++++ b/index.html
+@@ -80,74 +80,249 @@
+       </nav>
+     </div>
+ 
+-    <!-- 總覽與推進條件 (Overview & Conditions) -->
+-    <section id="overview" class="phase-section" style="padding-top: 2rem;">
++    <!-- 總覽與推進條件 (Staged Block Diagram Controller) -->
++    <section id="overview" class="phase-section" style="padding-top: 2rem; margin-bottom: 1rem;">
+       <h2><i class="fa-solid fa-map-location-dot" style="opacity: 0.5;"></i> 階段總覽</h2>
+ 
+-      <div class="overview-wrapper">
+-        <div class="overview-grid">
+-          <a class="overview-card-link p0" href="#phase-0">
+-            <article class="overview-card">
+-              <header><i class="fa-regular fa-comments"></i> 開場</header>
+-              <p><small>主要通過提問了解對方背景，看對方是否信有神、天堂，或至少有開放交流的態度。</small></p>
+-              <footer><small><strong>推進條件：</strong>嘗試引導對方思考屬靈事物，有興趣即可進入下一階段。</small></footer>
+-            </article>
+-          </a>
+-
+-          <!-- Mobile skip path representation -->
+-          <div class="skip-path-mobile">
+-            <i class="fa-solid fa-share"></i> 若對方為 <strong>自稱基督徒</strong>，可直接跳至 <a href="#phase-3">測驗</a>
+-          </div>
+-
+-          <a class="overview-card-link p1" href="#phase-1">
+-            <article class="overview-card">
+-              <header><i class="fa-solid fa-scale-balanced"></i> 律法</header>
+-              <p><small>通過提問讓對方明白神的準則和自己的處境。可用比喻解釋對方的想法並不合理。</small></p>
+-              <footer><small><strong>推進條件：</strong>必須讓對方明白自己有罪、難免地獄的火。知罪後進入下一階段。</small></footer>
+-            </article>
+-          </a>
+-
+-          <a class="overview-card-link p2" href="#phase-2">
+-            <article class="overview-card">
+-              <header><i class="fa-solid fa-cross"></i> 福音</header>
+-              <p><small>傳講神拯救的好消息。解釋耶穌如何在十字架上為我們承擔 100% 的刑罰，將救恩作為免費禮物賜給我們。</small></p>
+-              <footer><small><strong>推進條件：</strong>當對方表示願意接受這份禮物，並初步明白得救是單靠耶穌代贖後，進入測驗階段。</small></footer>
+-            </article>
+-          </a>
+-
+-          <a class="overview-card-link p3" href="#phase-3">
+-            <article class="overview-card">
+-              <header><i class="fa-solid fa-clipboard-question"></i> 測驗</header>
+-              <p><small>通過假設性與對比性提問，檢視對方是否真正釐清「唯獨恩典，不靠行為」的真理。</small></p>
+-              <footer><small><strong>推進條件：</strong>確保對方得救觀中不再混雜行為條件，並有100%確據。</small></footer>
+-            </article>
+-          </a>
+-
+-          <a class="overview-card-link p4" href="#phase-4">
+-            <article class="overview-card">
+-              <header><i class="fa-solid fa-seedling"></i> 栽培</header>
+-              <p><small>接受福音不是結束，是鼓勵對方開始聖潔生活，與悔改的心相稱的機會。</small></p>
+-              <footer><small><strong>實踐目標：</strong>鼓勵遠離罪惡、讀聖經、尋找合適教會。</small></footer>
+-            </article>
+-          </a>
++      <div class="diagram-toolbar">
++        <div class="diagram-stage-pills" id="diagramStagePills">
++          <button type="button" class="diagram-pill is-active" data-stage="0">開場</button>
++          <button type="button" class="diagram-pill" data-stage="1">I. 律法</button>
++          <button type="button" class="diagram-pill" data-stage="2">II. 福音</button>
++          <button type="button" class="diagram-pill" data-stage="3">III. 測驗</button>
++          <button type="button" class="diagram-pill" data-stage="4">IV. 栽培</button>
++          <button type="button" class="diagram-pill" data-stage="all">展開全部</button>
+         </div>
+-
+-        <!-- Desktop visual skip arrow -->
+-        <div class="skip-path-desktop">
+-          <div class="skip-path-label"><i class="fa-solid fa-share"></i> 自稱基督徒可跳至<a href="#phase-3">測驗</a></div>
++        <div class="diagram-legend">
++          <span class="diagram-legend-item"><span class="diagram-legend-swatch" style="background:#ffffff; border:1.8px solid #64748b;"></span>前提 (P)</span>
++          <span class="diagram-legend-item"><span class="diagram-legend-swatch" style="background:#398712;"></span>結論 (T)</span>
++          <span class="diagram-legend-item"><span class="diagram-legend-swatch" style="background:#f6f1fc; border:1.8px dashed #9062ca;"></span>捷徑／檢驗</span>
++          <span class="diagram-legend-item"><span class="diagram-legend-swatch" style="background:#fdf0ee; border:1.8px dashed #d93526;"></span>回圈</span>
++          <span>（點擊方塊即時切換並標示下方對應內容）</span>
+         </div>
+       </div>
++
++      <div class="diagram-shell">
++        <svg class="diagram-svg" viewBox="0 0 1280 610" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NeedGod 佈道法分階段方塊流程圖">
++          <defs>
++            <marker id="arr-p0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="#3c71f7"/>
++            </marker>
++            <marker id="arr-p1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d8a100"/>
++            </marker>
++            <marker id="arr-p2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d93526"/>
++            </marker>
++            <marker id="arr-p3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="#9062ca"/>
++            </marker>
++            <marker id="arr-p4" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="#398712"/>
++            </marker>
++            <marker id="arr-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
++            </marker>
++          </defs>
++
++          <!-- TOP SKIP PATH BUS -->
++          <g class="block-node" data-node="SKIP">
++            <path d="M 110 78 L 110 30 L 905 30 L 905 72" fill="none" stroke="#9062ca" stroke-width="2.4" stroke-dasharray="7 5" marker-end="url(#arr-p3)"/>
++            <rect class="node-bg" x="398" y="14" width="230" height="32" rx="16" fill="#f6f1fc" stroke="#9062ca" stroke-width="1.6"/>
++            <text x="513" y="35" text-anchor="middle" font-size="13" font-weight="800" fill="#6b3fa0">自稱基督徒可跳至 III. 測驗</text>
++          </g>
++
++          <!-- STAGE 0: 開場 (#3c71f7) -->
++          <g class="stage-group" data-stage-group="0">
++            <rect x="20" y="78" width="180" height="450" rx="14" fill="#eef3fe" fill-opacity="0.55" stroke="#9bb7fb" stroke-width="1.5"/>
++            <path d="M 20 92 Q 20 78 34 78 L 186 78 Q 200 78 200 92 L 200 116 L 20 116 Z" fill="#3c71f7"/>
++            <text x="110" y="102" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">開場</text>
++
++            <g class="block-node is-selected" data-node="P0">
++              <rect class="node-bg" x="34" y="145" width="152" height="52" rx="10" fill="#ffffff" stroke="#3c71f7" stroke-width="1.8"/>
++              <text x="110" y="176" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#3c71f7">P0 </tspan>創造主存在</text>
++            </g>
++
++            <line x1="110" y1="197" x2="110" y2="254" stroke="#3c71f7" stroke-width="2" marker-end="url(#arr-p0)"/>
++
++            <g class="block-node" data-node="ROUTE">
++              <rect class="node-bg" x="34" y="260" width="152" height="52" rx="10" fill="#ffffff" stroke="#3c71f7" stroke-width="1.6"/>
++              <text x="110" y="291" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b">立場分流</text>
++            </g>
++
++            <line x1="110" y1="312" x2="110" y2="394" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-ink)"/>
++
++            <g class="block-node" data-node="EXIT">
++              <rect class="node-bg" x="34" y="400" width="152" height="48" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 3"/>
++              <text x="110" y="429" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">異端／轉人</text>
++            </g>
++          </g>
++
++          <line x1="186" y1="286" x2="232" y2="286" stroke="#3c71f7" stroke-width="2.4" marker-end="url(#arr-p0)"/>
++
++          <!-- STAGE 1: I. 律法 (#d8a100) -->
++          <g class="stage-group" data-stage-group="1">
++            <rect x="238" y="78" width="232" height="450" rx="14" fill="#fdf8e6" fill-opacity="0.7" stroke="#e8c866" stroke-width="1.5"/>
++            <path d="M 238 92 Q 238 78 252 78 L 456 78 Q 470 78 470 92 L 470 116 L 238 116 Z" fill="#d8a100"/>
++            <text x="354" y="102" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">I. 律法</text>
++
++            <g class="block-node" data-node="P1a">
++              <rect class="node-bg" x="254" y="136" width="200" height="44" rx="9" fill="#ffffff" stroke="#d8a100" stroke-width="1.8"/>
++              <text x="354" y="163" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#b38300">P1a </tspan>自己有罪</text>
++            </g>
++
++            <g class="block-node" data-node="P1b">
++              <rect class="node-bg" x="254" y="192" width="200" height="44" rx="9" fill="#ffffff" stroke="#d8a100" stroke-width="1.8"/>
++              <text x="354" y="219" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#b38300">P1b </tspan>神公義必罰</text>
++            </g>
++
++            <g class="block-node" data-node="P1c">
++              <rect class="node-bg" x="254" y="248" width="200" height="44" rx="9" fill="#ffffff" stroke="#d8a100" stroke-width="1.8"/>
++              <text x="354" y="275" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#b38300">P1c </tspan>罰係永刑</text>
++            </g>
++
++            <g class="block-node" data-node="P1d">
++              <rect class="node-bg" x="254" y="304" width="200" height="44" rx="9" fill="#ffffff" stroke="#d8a100" stroke-width="1.8"/>
++              <text x="354" y="331" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#b38300">P1d </tspan>靠己不能消罪</text>
++            </g>
++
++            <line x1="354" y1="348" x2="354" y2="372" stroke="#b38300" stroke-width="2"/>
++            <circle cx="354" cy="386" r="14" fill="#d8a100"/>
++            <text x="354" y="391" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">∧</text>
++            <line x1="354" y1="400" x2="354" y2="424" stroke="#d8a100" stroke-width="2.2" marker-end="url(#arr-p1)"/>
++
++            <g class="block-node" data-node="T1">
++              <rect class="node-bg" x="254" y="430" width="200" height="58" rx="10" fill="#d8a100" stroke="#a67a00" stroke-width="2"/>
++              <text x="354" y="453" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fef9c3">結論 T1</text>
++              <text x="354" y="476" text-anchor="middle" font-size="14.5" font-weight="900" fill="#ffffff">應下地獄・無法自救</text>
++            </g>
++          </g>
++
++          <path d="M 454 459 L 488 459 L 488 266 L 520 266" fill="none" stroke="#d8a100" stroke-width="2.4" marker-end="url(#arr-p1)"/>
++
++          <!-- STAGE 2: II. 福音 (#d93526) -->
++          <g class="stage-group" data-stage-group="2">
++            <rect x="508" y="78" width="254" height="450" rx="14" fill="#fdf0ee" fill-opacity="0.65" stroke="#ee9a92" stroke-width="1.5"/>
++            <path d="M 508 92 Q 508 78 522 78 L 748 78 Q 762 78 762 92 L 762 116 L 508 116 Z" fill="#d93526"/>
++            <text x="635" y="102" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">II. 福音</text>
++
++            <g class="block-node" data-node="P2a">
++              <rect class="node-bg" x="526" y="136" width="218" height="44" rx="9" fill="#ffffff" stroke="#d93526" stroke-width="1.8"/>
++              <text x="635" y="163" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#d93526">P2a </tspan>耶穌承擔 100%</text>
++            </g>
++
++            <g class="block-node" data-node="P2b">
++              <rect class="node-bg" x="526" y="192" width="218" height="44" rx="9" fill="#ffffff" stroke="#d93526" stroke-width="1.8"/>
++              <text x="635" y="219" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#d93526">P2b </tspan>禮物須憑信接受</text>
++            </g>
++
++            <line x1="635" y1="236" x2="635" y2="252" stroke="#d93526" stroke-width="2"/>
++            <circle cx="635" cy="266" r="14" fill="#d93526"/>
++            <text x="635" y="271" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">∧</text>
++            <line x1="635" y1="280" x2="635" y2="296" stroke="#d93526" stroke-width="2.2" marker-end="url(#arr-p2)"/>
++
++            <g class="block-node" data-node="T2a">
++              <rect class="node-bg" x="526" y="302" width="218" height="54" rx="10" fill="#d93526" stroke="#a82418" stroke-width="2"/>
++              <text x="635" y="324" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fee2e2">結論 T2a</text>
++              <text x="635" y="345" text-anchor="middle" font-size="14.5" font-weight="900" fill="#ffffff">只有信耶穌才能上天堂</text>
++            </g>
++
++            <g class="block-node" data-node="P2c">
++              <rect class="node-bg" x="526" y="370" width="218" height="44" rx="9" fill="#ffffff" stroke="#d93526" stroke-width="1.8"/>
++              <text x="635" y="397" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b"><tspan fill="#d93526">P2c </tspan>我單單依靠耶穌</text>
++            </g>
++
++            <line x1="635" y1="414" x2="635" y2="434" stroke="#d93526" stroke-width="2.2" marker-end="url(#arr-p2)"/>
++
++            <g class="block-node" data-node="T2b">
++              <rect class="node-bg" x="526" y="440" width="218" height="54" rx="10" fill="#d93526" stroke="#a82418" stroke-width="2"/>
++              <text x="635" y="462" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fee2e2">結論 T2b</text>
++              <text x="635" y="483" text-anchor="middle" font-size="14.5" font-weight="900" fill="#ffffff">我有 100% 得救把握</text>
++            </g>
++          </g>
++
++          <line x1="744" y1="467" x2="794" y2="467" stroke="#d93526" stroke-width="2.6" marker-end="url(#arr-p2)"/>
++
++          <!-- STAGE 3: III. 測驗 (#9062ca) -->
++          <g class="stage-group" data-stage-group="3">
++            <rect x="800" y="78" width="210" height="450" rx="14" fill="#f6f1fc" fill-opacity="0.7" stroke="#c8b0e6" stroke-width="1.5"/>
++            <path d="M 800 92 Q 800 78 814 78 L 996 78 Q 1010 78 1010 92 L 1010 116 L 800 116 Z" fill="#9062ca"/>
++            <text x="905" y="102" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">III. 測驗</text>
++
++            <g class="block-node" data-node="VERIFY">
++              <rect class="node-bg" x="816" y="218" width="178" height="72" rx="10" fill="#ffffff" stroke="#9062ca" stroke-width="2"/>
++              <text x="905" y="249" text-anchor="middle" font-size="14.5" font-weight="900" fill="#5e3791">檢驗 T2a・P2c</text>
++              <text x="905" y="272" text-anchor="middle" font-size="12" font-weight="700" fill="#9062ca">Q17–Q23</text>
++            </g>
++
++            <line x1="905" y1="290" x2="905" y2="432" stroke="#9062ca" stroke-width="2.2" marker-end="url(#arr-p3)"/>
++
++            <g class="block-node" data-node="GATE3">
++              <rect class="node-bg" x="816" y="438" width="178" height="56" rx="10" fill="#9062ca" stroke="#6b3fa0" stroke-width="2"/>
++              <text x="905" y="471" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">通過？</text>
++            </g>
++          </g>
++
++          <line x1="994" y1="466" x2="1044" y2="466" stroke="#398712" stroke-width="2.6" marker-end="url(#arr-p4)"/>
++
++          <!-- STAGE 4: IV. 栽培 (#398712) -->
++          <g class="stage-group" data-stage-group="4">
++            <rect x="1050" y="78" width="210" height="450" rx="14" fill="#eff7eb" fill-opacity="0.7" stroke="#98c980" stroke-width="1.5"/>
++            <path d="M 1050 92 Q 1050 78 1064 78 L 1246 78 Q 1260 78 1260 92 L 1260 116 L 1050 116 Z" fill="#398712"/>
++            <text x="1155" y="102" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">IV. 栽培</text>
++
++            <g class="block-node" data-node="T3">
++              <rect class="node-bg" x="1066" y="148" width="178" height="58" rx="10" fill="#398712" stroke="#28610c" stroke-width="2"/>
++              <text x="1155" y="172" text-anchor="middle" font-size="11.5" font-weight="800" fill="#dcfce7">結論 T3</text>
++              <text x="1155" y="194" text-anchor="middle" font-size="14.5" font-weight="900" fill="#ffffff">行善出於感恩</text>
++            </g>
++
++            <line x1="1155" y1="206" x2="1155" y2="234" stroke="#398712" stroke-width="2" marker-end="url(#arr-p4)"/>
++
++            <g class="block-node" data-node="HABITS">
++              <rect class="node-bg" x="1066" y="240" width="178" height="52" rx="9" fill="#ffffff" stroke="#398712" stroke-width="1.7"/>
++              <text x="1155" y="271" text-anchor="middle" font-size="14" font-weight="800" fill="#28610c">讀經・教會</text>
++            </g>
++
++            <g class="block-node" data-node="MISSION">
++              <rect class="node-bg" x="1066" y="310" width="178" height="52" rx="9" fill="#ffffff" stroke="#398712" stroke-width="1.7"/>
++              <text x="1155" y="341" text-anchor="middle" font-size="14" font-weight="800" fill="#28610c">傳福音使命</text>
++            </g>
++
++            <g class="block-node" data-node="Q34">
++              <rect class="node-bg" x="1066" y="438" width="178" height="56" rx="10" fill="#28610c" stroke="#398712" stroke-width="1.8"/>
++              <text x="1155" y="471" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">Q34 終極覆核</text>
++            </g>
++          </g>
++
++          <!-- BOTTOM RETRY LOOP -->
++          <g class="block-node" data-node="RETRY">
++            <path d="M 905 528 L 905 574 L 635 574 L 635 534" fill="none" stroke="#d93526" stroke-width="2.4" stroke-dasharray="7 4" marker-end="url(#arr-p2)"/>
++            <rect class="node-bg" x="670" y="558" width="200" height="32" rx="16" fill="#fdf0ee" stroke="#d93526" stroke-width="1.6"/>
++            <text x="770" y="579" text-anchor="middle" font-size="13" font-weight="800" fill="#a82418">未過回圈 → 重溫福音</text>
++          </g>
++
++          <!-- BOTTOM DETOUR UNDER STAGE 1 -->
++          <g class="block-node" data-node="DETOUR1">
++            <path d="M 354 558 L 354 534" fill="none" stroke="#d8a100" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arr-p1)"/>
++            <rect class="node-bg" x="274" y="558" width="160" height="32" rx="16" fill="#fdf8e6" stroke="#d8a100" stroke-width="1.5"/>
++            <text x="354" y="579" text-anchor="middle" font-size="12.5" font-weight="800" fill="#997000">卡關：律法比喻</text>
++          </g>
++        </svg>
++      </div>
+     </section>
+ 
+     <hr>
+ 
+     <!-- 開場 (Phase 0) -->
+-    <section id="phase-0" class="phase-section p0" tabindex="-1">
++    <section id="phase-0" data-phase-panel="0" class="phase-section p0" tabindex="-1">
+       <div class="phase-header">
+         <div class="phase-icon"><i class="fa-regular fa-comments"></i></div>
+         <h2 class="phase-title">開場</h2>
+       </div>
+ 
++      <div class="phase-summary-bar"><p>主要通過提問了解對方背景，看對方是否信有神、天堂，或至少有開放交流的態度。</p><p class="phase-summary-cond">推進條件：嘗試引導對方思考屬靈事物，有興趣即可進入下一階段。</p></div>
++
+       <div class="split-layout">
+         <!-- Left: Questions -->
+         <div>
+@@ -204,12 +379,14 @@
+     </section>
+ 
+     <!-- I. 律法 (Phase 1) -->
+-    <section id="phase-1" class="phase-section p1" tabindex="-1">
++    <section id="phase-1" data-phase-panel="1" class="phase-section p1" tabindex="-1">
+       <div class="phase-header">
+         <div class="phase-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+         <h2 class="phase-title">I. 律法</h2>
+       </div>
+ 
++      <div class="phase-summary-bar"><p>通過提問讓對方明白神的準則和自己的處境。可用比喻解釋對方的想法並不合理。</p><p class="phase-summary-cond">推進條件：必須讓對方明白自己有罪、難免地獄的火。知罪後進入下一階段。</p></div>
++
+       <div class="split-layout">
+         <!-- Left: Questions -->
+         <div>
+@@ -301,12 +478,14 @@
+     </section>
+ 
+     <!-- II. 福音 (Phase 2) -->
+-    <section id="phase-2" class="phase-section p2" tabindex="-1">
++    <section id="phase-2" data-phase-panel="2" class="phase-section p2" tabindex="-1">
+       <div class="phase-header">
+         <div class="phase-icon"><i class="fa-solid fa-cross"></i></div>
+         <h2 class="phase-title">II. 福音</h2>
+       </div>
+ 
++      <div class="phase-summary-bar"><p>傳講神拯救的好消息。解釋耶穌如何在十字架上為我們承擔 100% 的刑罰，將救恩作為免費禮物賜給我們。</p><p class="phase-summary-cond">推進條件：當對方表示願意接受這份禮物，並初步明白得救是單靠耶穌代贖後，進入測驗階段。</p></div>
++
+       <div class="split-layout">
+         <!-- Left: Questions -->
+         <div>
+@@ -407,12 +586,14 @@
+     </section>
+ 
+     <!-- III. 測驗 (Phase 3) -->
+-    <section id="phase-3" class="phase-section p3" tabindex="-1">
++    <section id="phase-3" data-phase-panel="3" class="phase-section p3" tabindex="-1">
+       <div class="phase-header">
+         <div class="phase-icon"><i class="fa-solid fa-clipboard-question"></i></div>
+         <h2 class="phase-title">III. 測驗</h2>
+       </div>
+ 
++      <div class="phase-summary-bar"><p>通過假設性與對比性提問，檢視對方是否真正釐清「唯獨恩典，不靠行為」的真理。</p><p class="phase-summary-cond">推進條件：確保對方得救觀中不再混雜行為條件，並有100%確據。</p></div>
++
+       <div class="split-layout">
+         <!-- Left: Questions -->
+         <div>
+@@ -498,12 +679,14 @@
+     </section>
+ 
+     <!-- IV. 栽培 (Phase 4) -->
+-    <section id="phase-4" class="phase-section p4" style="margin-bottom: 4rem;" tabindex="-1">
++    <section id="phase-4" data-phase-panel="4" class="phase-section p4" style="margin-bottom: 4rem;" tabindex="-1">
+       <div class="phase-header">
+         <div class="phase-icon"><i class="fa-solid fa-seedling"></i></div>
+         <h2 class="phase-title">IV. 栽培</h2>
+       </div>
+ 
++      <div class="phase-summary-bar"><p>接受福音不是結束，是鼓勵對方開始聖潔生活，與悔改的心相稱的機會。</p><p class="phase-summary-cond">實踐目標：鼓勵遠離罪惡、讀聖經、尋找合適教會。</p></div>
++
+       <div class="split-layout">
+         <!-- Left: Questions -->
+         <div>
+@@ -624,6 +807,7 @@
+   </footer>
+ 
+   <script src="./nav.js?v=20260925d"></script>
++  <script src="./diagram.js"></script>
+ </body>
+ 
+ </html>
+\ No newline at end of file
+diff --git a/style.css b/style.css
+index 243129a..1bfbb88 100644
+--- a/style.css
++++ b/style.css
+@@ -524,4 +524,169 @@ article>.question-row:last-child {
+         font-weight: bold;
+         white-space: nowrap;
+     }
+-}
+\ No newline at end of file
++}
++
++/* =========================================================
++   Staged Block Diagram as Master-Detail Controller (Option 1)
++   Zero duplicated copy: #phase-0..#phase-4 ARE the details
++   ========================================================= */
++.diagram-toolbar {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.65rem;
++    margin-bottom: 0.85rem;
++}
++
++.diagram-stage-pills {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 0.35rem;
++}
++
++.diagram-pill,
++.diagram-pill:is(:hover, :focus, :active) {
++    --pico-background-color: var(--pico-card-background-color, #ffffff);
++    --pico-border-color: var(--pico-muted-border-color, #cbd5e1);
++    --pico-color: var(--ink, #1e293b);
++    --pico-box-shadow: none;
++    margin: 0;
++    padding: 0.3rem 0.72rem;
++    font-size: 0.8rem;
++    font-weight: 700;
++    border-radius: 999px;
++    border: 1px solid var(--pico-border-color);
++    background-color: var(--pico-background-color);
++    color: var(--ink, #1e293b);
++    box-shadow: none;
++    line-height: 1.3;
++    width: auto;
++    cursor: pointer;
++}
++
++.diagram-pill:hover {
++    border-color: var(--pico-primary, #3c71f7);
++}
++
++.diagram-pill.is-active,
++.diagram-pill.is-active:is(:hover, :focus, :active) {
++    --pico-background-color: var(--pico-primary, #3c71f7);
++    --pico-border-color: var(--pico-primary, #3c71f7);
++    --pico-color: var(--pico-primary-inverse, #ffffff);
++    background-color: var(--pico-primary, #3c71f7);
++    border-color: var(--pico-primary, #3c71f7);
++    color: var(--pico-primary-inverse, #ffffff);
++}
++
++.diagram-legend {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.65rem;
++    font-size: 0.79rem;
++    color: var(--pico-muted-color, #64748b);
++}
++
++.diagram-legend-item {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.3rem;
++}
++
++.diagram-legend-swatch {
++    width: 12px;
++    height: 12px;
++    border-radius: 3px;
++    display: inline-block;
++}
++
++.diagram-shell {
++    background: var(--pico-card-background-color, #ffffff);
++    border: 1px solid var(--pico-muted-border-color, #e2e8f0);
++    border-radius: var(--pico-border-radius, 12px);
++    padding: 0.75rem;
++    overflow-x: auto;
++    box-shadow: var(--pico-card-box-shadow);
++    margin-bottom: 0.5rem;
++}
++
++.diagram-svg {
++    width: 100%;
++    min-width: 920px;
++    height: auto;
++    display: block;
++    user-select: none;
++}
++
++.diagram-svg .stage-group {
++    transition: opacity 0.2s ease;
++}
++
++.diagram-svg .stage-group.is-dimmed {
++    opacity: 0.32;
++}
++
++.diagram-svg .block-node {
++    cursor: pointer;
++}
++
++.diagram-svg .block-node:hover rect.node-bg {
++    filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.16));
++    stroke-width: 2.5;
++}
++
++.diagram-svg .block-node.is-selected rect.node-bg {
++    stroke: var(--pico-color, #1e293b) !important;
++    stroke-width: 3 !important;
++    filter: drop-shadow(0 0 7px rgba(0, 0, 0, 0.24));
++}
++
++/* Master-Detail Visibility */
++.phase-section[data-phase-panel].is-hidden-panel {
++    display: none;
++}
++
++.phase-section[data-phase-panel] {
++    padding-top: 2rem;
++}
++
++/* Preserved Overview Description + Condition Banner inside each Phase */
++.phase-summary-bar {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: baseline;
++    justify-content: space-between;
++    gap: 0.5rem 1.25rem;
++    padding: 0.75rem 1rem;
++    margin-bottom: 1.5rem;
++    border-radius: var(--pico-border-radius, 10px);
++    border: 1px solid color-mix(in srgb, var(--current-phase) 30%, transparent);
++    border-left: 4px solid var(--current-phase);
++    background: color-mix(in srgb, var(--current-phase) 7%, transparent);
++    font-size: 0.92rem;
++}
++
++.phase-summary-bar p {
++    margin: 0;
++}
++
++.phase-summary-cond {
++    font-weight: 600;
++    color: var(--pico-color);
++}
++
++/* Spotlight highlight when clicking a specific diagram block */
++.question-row.is-spotlight {
++    background: color-mix(in srgb, var(--current-phase) 12%, transparent);
++    border-radius: 10px;
++    padding: 0.55rem 0.7rem;
++    margin-inline: -0.7rem;
++    outline: 2px solid color-mix(in srgb, var(--current-phase) 55%, transparent);
++    transition: background 0.2s ease, outline 0.2s ease;
++}
++
++.rebuttal-card.is-spotlight {
++    outline: 2.5px solid var(--current-phase);
++    outline-offset: 2px;
++}

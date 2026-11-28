@@ -525,3 +525,168 @@ article>.question-row:last-child {
         white-space: nowrap;
     }
 }
+
+/* =========================================================
+   Staged Block Diagram as Master-Detail Controller (Option 1)
+   Zero duplicated copy: #phase-0..#phase-4 ARE the details
+   ========================================================= */
+.diagram-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+}
+
+.diagram-stage-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.diagram-pill,
+.diagram-pill:is(:hover, :focus, :active) {
+    --pico-background-color: var(--pico-card-background-color, #ffffff);
+    --pico-border-color: var(--pico-muted-border-color, #cbd5e1);
+    --pico-color: var(--ink, #1e293b);
+    --pico-box-shadow: none;
+    margin: 0;
+    padding: 0.3rem 0.72rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    border-radius: 999px;
+    border: 1px solid var(--pico-border-color);
+    background-color: var(--pico-background-color);
+    color: var(--ink, #1e293b);
+    box-shadow: none;
+    line-height: 1.3;
+    width: auto;
+    cursor: pointer;
+}
+
+.diagram-pill:hover {
+    border-color: var(--pico-primary, #3c71f7);
+}
+
+.diagram-pill.is-active,
+.diagram-pill.is-active:is(:hover, :focus, :active) {
+    --pico-background-color: var(--pico-primary, #3c71f7);
+    --pico-border-color: var(--pico-primary, #3c71f7);
+    --pico-color: var(--pico-primary-inverse, #ffffff);
+    background-color: var(--pico-primary, #3c71f7);
+    border-color: var(--pico-primary, #3c71f7);
+    color: var(--pico-primary-inverse, #ffffff);
+}
+
+.diagram-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.79rem;
+    color: var(--pico-muted-color, #64748b);
+}
+
+.diagram-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.diagram-legend-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    display: inline-block;
+}
+
+.diagram-shell {
+    background: var(--pico-card-background-color, #ffffff);
+    border: 1px solid var(--pico-muted-border-color, #e2e8f0);
+    border-radius: var(--pico-border-radius, 12px);
+    padding: 0.75rem;
+    overflow-x: auto;
+    box-shadow: var(--pico-card-box-shadow);
+    margin-bottom: 0.5rem;
+}
+
+.diagram-svg {
+    width: 100%;
+    min-width: 920px;
+    height: auto;
+    display: block;
+    user-select: none;
+}
+
+.diagram-svg .stage-group {
+    transition: opacity 0.2s ease;
+}
+
+.diagram-svg .stage-group.is-dimmed {
+    opacity: 0.32;
+}
+
+.diagram-svg .block-node {
+    cursor: pointer;
+}
+
+.diagram-svg .block-node:hover rect.node-bg {
+    filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.16));
+    stroke-width: 2.5;
+}
+
+.diagram-svg .block-node.is-selected rect.node-bg {
+    stroke: var(--pico-color, #1e293b) !important;
+    stroke-width: 3 !important;
+    filter: drop-shadow(0 0 7px rgba(0, 0, 0, 0.24));
+}
+
+/* Master-Detail Visibility */
+.phase-section[data-phase-panel].is-hidden-panel {
+    display: none;
+}
+
+.phase-section[data-phase-panel] {
+    padding-top: 2rem;
+}
+
+/* Preserved Overview Description + Condition Banner inside each Phase */
+.phase-summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.25rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+    border-radius: var(--pico-border-radius, 10px);
+    border: 1px solid color-mix(in srgb, var(--current-phase) 30%, transparent);
+    border-left: 4px solid var(--current-phase);
+    background: color-mix(in srgb, var(--current-phase) 7%, transparent);
+    font-size: 0.92rem;
+}
+
+.phase-summary-bar p {
+    margin: 0;
+}
+
+.phase-summary-cond {
+    font-weight: 600;
+    color: var(--pico-color);
+}
+
+/* Spotlight highlight when clicking a specific diagram block */
+.question-row.is-spotlight {
+    background: color-mix(in srgb, var(--current-phase) 12%, transparent);
+    border-radius: 10px;
+    padding: 0.55rem 0.7rem;
+    margin-inline: -0.7rem;
+    outline: 2px solid color-mix(in srgb, var(--current-phase) 55%, transparent);
+    transition: background 0.2s ease, outline 0.2s ease;
+}
+
+.rebuttal-card.is-spotlight {
+    outline: 2.5px solid var(--current-phase);
+    outline-offset: 2px;
+}
