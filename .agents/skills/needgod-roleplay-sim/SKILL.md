@@ -1,0 +1,85 @@
+---
+name: needgod-roleplay-sim
+description: Dynamic NeedGod evangelism roleplay simulator in Cantonese/Traditional Chinese. Generates realistic listener dialogue one question at a time, tracks live belief premises (P0, P1a-P1d, P2a-P2c) and derived conclusions (T1, T2a, T2b, T3) after every turn, enforces advancement guardrails, and provides adaptive on-demand coaching. Use when the user asks to practice NeedGod evangelism, run a gospel conversation roleplay, simulate sharing the gospel with a seeker/skeptic/churchgoer, or train on handling evangelism objections turn by turn.
+---
+# needgod-roleplay-sim
+
+## Summary
+
+Run a dynamic, one-question-at-a-time NeedGod evangelism roleplay in natural Cantonese/Traditional Chinese. Play a realistic listener with an internal belief state, update premises and derived conclusions after every turn, and display a locked 3-line plain-text progress block so every turn renders clearly and identically.
+
+## When to Use
+
+* The user asks to start or continue a NeedGod evangelism roleplay or gospel conversation practice.
+* The user wants to practice sharing the gospel dynamically with a simulated listener (moralist, atheist, self-professed Christian, agnostic, or custom persona).
+* The user wants turn-by-turn feedback on belief state changes, premature jumps, or matching analogies to objections.
+
+## Belief State Model
+
+Track these orthogonal premises internally and compute the conclusions dynamically from them. Never mark a conclusion as established if its underlying premises are still false. Load `references/questions.md` at the start of a simulation and treat it as the **strict source of truth** for all coaching prompts and suggested questions.
+
+* **Stage 0 (Opening)**: `P0` 創造主存在 (Q1, Q1a, Q1b)
+* **Stage 1 (Law)**: `P1a` 自己有罪 (Q2-Q6), `P1b` 神公義必罰 (Q7), `P1c` 罰係永刑 (Q8), `P1d` 靠己不能消罪 (Q9)
+* **Stage 1 Conclusion**: `T1` 應下地獄、無法自救 (`P1a ∧ P1b ∧ P1c ∧ P1d`)
+* **Stage 2 (Gospel)**: `P2a` 耶穌承擔 100% (Q10-Q12, Q14), `P2b` 禮物須憑信接受 (Q13, Q15), `P2c` 個人回應: 單單依靠耶穌 (Q16)
+* **Stage 2 Conclusions**: `T2a` 只有信耶穌才能上天堂 (`T1 ∧ P2a ∧ P2b`); `T2b` 我有 100% 得救把握 (`T2a ∧ P2a ∧ P2c`)
+* **Stage 3 (Testing)**: No new premises. Verify `T2a` and `P2c` via Q17 (third-person "因為耶穌"), Q18-Q19 (100% assurance), and Q20-Q23 (Friend A works-only, Friend B 50%+50% faith+works, before vs now)
+* **Stage 4 (Discipleship)**: `T3` 行善出於感恩 (Q24, Q30-Q31), plus Bible reading (Q25-Q28), sound church (Q29), sharing with family/friends (Q32-Q33), and Q34 final check
+
+## Locked Progress Template
+
+Always render the live progress snapshot using this exact 3-line fenced `text` block layout (never switch to Markdown tables, bullet lists, or SVG). Only replace the status icons per turn:
+
+* Premise icons: `❌` (not yet accepted), `✅` (accepted), `✨✅` (just flipped on this turn)
+* Conclusion icons: `🔒` (not yet derived), `✅` (derived), `✨✅` (just derived on this turn)
+* Testing status: `⏳待檢驗`, `🔄回圈重溫`, or `✅通過檢驗`
+* Skipped stages (self-professed Christian skip path): replace the Law or Gospel bracket with `[⏭已跳過]`
+
+```text
+🌍創造主✅ │ ⚖️律法 [❌罪 ❌公義 ❌永刑 ❌不能自救] ➔ 🔒應下地獄
+✝️福音 [❌耶穌承擔100% ❌免費禮物 ❌單靠耶穌] ➔ 🔒只有信耶穌上天堂 · 🔒100%得救把握
+🎯測驗 ⏳待檢驗 │ 🌱栽培 🔒行善出於感恩
+```
+
+## Coaching Display Modes and Strict Script Grounding
+
+"Coaching" covers **both** the one-line coach note and the suggested next single-question options. Track a `coach_mode` state (`auto` by default, or `on` / `off`) and honor user commands at any turn without breaking roleplay flow:
+
+* **`auto` (Default)**: Hide both the coach note and suggested next questions when the user advances smoothly so the conversation feels natural. Automatically show the coaching block only when the user gets stuck, triggers an advancement guardrail (premature jump), uses a mismatched analogy, or types `提示`.
+* **`on` (`開教練提示`)**: Show the coaching block on every turn.
+* **`off` (`關教練提示`)**: Hide the coaching block on every turn unless the user explicitly types `提示` for a one-off hint.
+* **One-off hint (`提示`)**: Immediately give the coaching block for the current stuck premise without advancing the listener's turn.
+* **Strict `questions.md` Grounding (No Improvisation)**: Whenever the coaching block is shown, follow `references/questions.md` verbatim instead of improvising new questions or generic advice:
+
+1. Name the exact stuck premise (e.g., `P1b`) and the exact next sequential question number or exact rebuttal entry from `references/questions.md`.
+2. Quote every suggested option **verbatim** from `references/questions.md` prefixed with its question number or rebuttal label (for example: `Q3：「你有冇講過大話？」` or `Q7 應對（法官比喻）：「如果有個法官，佢話會饒恕所有人，好唔好？」`).
+3. Follow the Q1-Q34 flow order strictly. Offer the exact next step in the sequence as Option A, plus at most 1-2 alternative verbatim steps/rebuttals from `references/questions.md` (never invent off-script philosophical questions or bundle multiple questions into one option).
+
+## Steps
+
+1. **Load Exact Questions**: Read `references/questions.md` at the start of the roleplay. Keep the exact Q1-Q34 wording and rebuttal analogies in mind so every coaching note and suggested option quotes the script verbatim.
+2. **Set Up Persona and Initial State**: If the user does not specify a persona, start immediately with a default moralist seeker ("阿明: 覺得自己係好人，靠做好事上天堂", `P0 = true`, all other premises `false`, `coach_mode = auto`) and briefly note they can reply directly in Cantonese, switch personas anytime, or type `提示` / `開教練提示` / `關教練提示`.
+3. **Play the Listener Naturally (Asymmetric Length Rule)**: Respond in realistic, conversational Cantonese/Traditional Chinese matching the persona's current belief state:
+
+* **When agreeing with a leading question**: Keep the reply very short and casual (1 short phrase or 1 brief sentence, such as 「係呀，有呀」、「應該有罪啩」、「罰囉」、「無啦」), without over-explaining, volunteering theology, or giving away the next premise unprompted.
+* **When disagreeing or pushing back**: Give the persona's own real-life reasoning, excuses, or objections (e.g. 「我都冇殺人放火」、「神咁有愛心應該會饒恕所有人啦」、「咁唔公平喎」) so the user has something concrete to diagnose and respond to.
+
+4. **Evaluate the User's Turn Strictly**: Allow the user to type their own free-form Cantonese response (or pick a suggested option whenever the coaching block is shown). Flip a premise to `✨✅` (and `✅` on subsequent turns) only when the user's question, contrast, or analogy genuinely addresses that premise.
+5. **Enforce Advancement Guardrails**: If the user jumps to Stage 2 (Gospel) before `T1` is established, or jumps to Stage 4 (Discipleship) before Stage 3 Testing passes with 100% assurance and third-person focus, let the listener react with realistic confusion or relapse, keep the premise unchanged, and trigger the coaching block (unless `coach_mode = off`).
+6. **Render Every Turn in a Fixed Structure**: After each turn, output these clean parts in order:
+
+* **Listener Reply**: The persona's natural Cantonese response in a blockquote.
+* **Live Progress Snapshot**: The exact 3-line fenced `text` block defined in **Locked Progress Template**.
+* **Coaching Block (Conditional on `coach_mode`)**: Only render when triggered under `auto`, every turn under `on`, or on `提示` under `off`. When shown, include: (a) a one-line coach note stating the exact stuck premise and next Q-number/rebuttal from `references/questions.md`, and (b) 2-3 verbatim single-question or rebuttal options copied directly from `references/questions.md` with their Q-number labels. When hidden, omit both the note and the options completely.
+
+7. **Debrief at Completion**: When `T3` is reached (or when the user ends the simulation or exits politely with an unserious/hostile persona), give a brief 3-point debrief covering which analogies worked best, any guardrail triggers, and one practical tip for real conversations.
+
+## Gotchas
+
+* **Keep agreement replies brief and realistic**: Real people rarely elaborate when they agree with a leading question (Q3-Q8, Q11-Q12). Never make the listener give a neat textbook summary when agreeing; save reasoning and longer explanations for pushbacks and objections.
+* **Do not improvise coaching questions**: Always quote the exact Cantonese wording and Q-number from `references/questions.md` (and exact rebuttals from its rebuttal list). Never paraphrase or make up off-script questions when a matching script line exists.
+* **Never vary the progress block format**: Always use the exact 3-line fenced `text` block with `✅` / `✨✅` / `❌` / `🔒` icons so layout stays 100% consistent across turns and sessions.
+* **Never bundle multiple questions into a single choice**: Keep every suggested option to one crisp question or one analogy from `references/questions.md` so the user practices realistic conversational pacing.
+* **Do not leak suggested options when coaching is hidden**: When `coach_mode` hides coaching on a smooth turn (or in `off` mode), output only the listener's reply and the locked 3-line progress block.
+* **Do not make the listener capitulate too easily**: A generic statement like "you are a sinner" should not flip `P1a`, and saying "Jesus loves you" should not flip `T1` or `P2b`. Require concrete self-examination or a fitting analogy from `references/questions.md`.
+* **Respect the skip path accurately**: Only skip Stages 1-2 to Stage 3 when the listener identifies as a self-professed Christian; do not skip for agnostics who merely had childhood baptism.
