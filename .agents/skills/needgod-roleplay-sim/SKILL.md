@@ -14,6 +14,24 @@ Run a dynamic, one-question-at-a-time NeedGod evangelism roleplay in natural Can
 * The user wants to practice sharing the gospel dynamically with a simulated listener (moralist, atheist, self-professed Christian, agnostic, or custom persona).
 * The user wants turn-by-turn feedback on belief state changes, premature jumps, or matching analogies to objections.
 
+## Deterministic State Engine (`scripts/sim_state.py`)
+
+**Always** use [sim_state.py](./scripts/sim_state.py) as the single source of truth for premise/conclusion math, advancement guardrails, `coach_mode`, verbatim coaching options from `references/questions.md`, and rendering the locked 3-line progress block. Never hand-craft the 3-line progress block or hand-pick coaching options when the script provides them.
+
+* **Initialize / switch persona**:
+  `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py init --persona moralist` (choices: `moralist`, `atheist`, `agnostic`, `christian`; optional `--coach auto|on|off`)
+* **Every user turn**:
+  `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py turn [flags]`
+  * `--flip P1a` (comma-separated premises **only** when the listener's reply on this turn genuinely concedes them)
+  * `--stage-attempt 2` or `--stage-attempt 4` (whenever the user attempts Gospel or Discipleship, so the script enforces guardrails deterministically)
+  * `--testing loop|q17_ok|q19_ok|passed` (in Stage 3: `q17_ok` after works-free third-person 「因為耶穌」, `q19_ok` after 100% assurance, `loop` on relapse)
+  * `--t3` (when the listener genuinely accepts `T3` 行善出於感恩)
+  * `--coach on|off|auto` (on `開教練提示` / `關教練提示`)
+  * `--hint` (on `提示` — returns `advance_listener: false` so you omit the listener blockquote and output only `progress_block` + `coaching_block`)
+  * `--objection <keyword>` (optional objection tag, e.g. `神會饒恕所有人`, `我有做好事`)
+  * `--check-reply "<drafted listener reply>"` (lints your drafted listener blockquote for fourth-wall violations; if `reply_lint_warnings` is non-empty, rewrite the listener reply before sending!)
+* **Output verbatim**: Copy `progress_block` verbatim from the JSON output, and when `show_coaching` is `true`, copy `coaching_block` verbatim. When `show_coaching` is `false`, omit coaching completely.
+
 ## Belief State Model
 
 Track these orthogonal premises internally and compute the conclusions dynamically from them. Never mark a conclusion as established if its underlying premises are still false. Load `references/questions.md` at the start of a simulation and treat it as the **strict source of truth** for all coaching prompts and suggested questions.
@@ -63,7 +81,7 @@ Always render the live progress snapshot using this exact 3-line fenced `text` b
 
 ## Steps
 
-1. **Load Exact Questions**: Read `references/questions.md` at the start of the roleplay. Keep the exact Q1-Q34 wording and rebuttal analogies in mind so every coaching note and suggested option quotes the script verbatim.
+1. **Initialize Deterministic Engine & Load Questions**: Read `references/questions.md` and run `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py init --persona moralist` (or the requested persona) at the start of the roleplay. Use the script's returned `progress_block` verbatim.
 2. **Set Up Persona and Initial State**: If the user does not specify a persona, start immediately with a default moralist seeker ("阿明: 覺得自己係好人，靠做好事上天堂", `P0 = true`, all other premises `false`, `coach_mode = auto`). Keep 阿明's opening consistent with `P0 = true` (believes in God/heaven and thinks being a good person is enough—never sound agnostic like 「死咗咩都冇」). Briefly note they can reply directly in Cantonese, switch personas anytime, or type `提示` / `開教練提示` / `關教練提示`.
 3. **Play the Listener Naturally (Asymmetric Length Rule & Strict In-Character Rule)**: Respond in realistic, conversational Cantonese/Traditional Chinese matching the persona's current belief state:
 
@@ -73,13 +91,13 @@ Always render the live progress snapshot using this exact 3-line fenced `text` b
 
 4. **Evaluate the User's Turn Strictly**: Allow the user to type their own free-form Cantonese response (or pick a suggested option whenever the coaching block is shown). Flip a premise to `✨✅` (and `✅` on subsequent turns) **only when the listener's own reply on that turn genuinely concedes/accepts that premise**—never flip a premise while the listener is still objecting or defending themselves (e.g., if the listener says 「我都冇殺人放火」 or 「係咪要做多啲好事補返？」, `P1a` / `P1d` must stay `❌`).
 5. **Enforce Advancement Guardrails**: If the user jumps to Stage 2 (Gospel) before `T1` is established, or jumps to Stage 4 (Discipleship) before Stage 3 Testing passes with third-person focus (Q17) and 100% assurance (Q19), keep the listener 100% in-character with realistic confusion or works-relapse (e.g., Stage 1→2 jump: 「吓？我都覺得自己算好人，點解無端端要信耶穌？」; Stage 3→4 jump: 「係喎，其實我都唔係好肯定……咁我之後係咪都要努力做好人先穩陣啲上到天堂？」), keep the premise unchanged, and trigger the coaching block (unless `coach_mode = off`).
-6. **Render Every Turn in a Fixed Structure**: After each turn, output these clean parts in order:
+6. **Render Every Turn in a Fixed Structure**: On every turn, draft your in-character Cantonese listener reply, run `sim_state.py turn` (including `--check-reply` with your drafted reply; rewrite if `reply_lint_warnings` is non-empty), then output these clean parts in order:
 
-* **Listener Reply**: The persona's natural Cantonese response in a blockquote.
-* **Live Progress Snapshot**: The exact 3-line fenced `text` block defined in **Locked Progress Template**.
-* **Coaching Block (Conditional on `coach_mode`)**: Only render when triggered under `auto`, every turn under `on`, or on `提示` under `off`. When shown, include: (a) a one-line coach note stating the exact stuck premise and next Q-number/rebuttal from `references/questions.md`, and (b) 2-3 verbatim single-question or rebuttal options copied directly from `references/questions.md` with their Q-number labels. When hidden, omit both the note and the options completely.
+* **Listener Reply**: The persona's natural Cantonese response in a blockquote (omit completely when `advance_listener` is `false`, i.e., on `提示`).
+* **Live Progress Snapshot**: Copy `progress_block` verbatim from `sim_state.py` output.
+* **Coaching Block (Conditional on `show_coaching`)**: Only render when `show_coaching` is `true` in `sim_state.py` output, copying `coaching_block` verbatim. When `show_coaching` is `false`, omit coaching completely.
 
-7. **Debrief at Completion**: When `T3` is reached (or when the user ends the simulation or exits politely with an unserious/hostile persona), give a brief 3-point debrief covering which analogies worked best, any guardrail triggers, and one practical tip for real conversations.
+7. **Debrief at Completion**: When `debrief_ready` is `true` (i.e. `T3` is reached, or when the user ends the simulation or exits politely with an unserious/hostile persona), give a brief 3-point debrief covering which analogies worked best, any guardrail triggers, and one practical tip for real conversations.
 
 ## Gotchas
 
