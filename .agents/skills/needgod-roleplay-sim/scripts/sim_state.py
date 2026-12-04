@@ -314,6 +314,7 @@ def cmd_init(args: argparse.Namespace) -> dict[str, Any]:
     return {
         "persona": state["persona"],
         "persona_label": state["persona_label"],
+        "default_opener": "Hi, 可以問你一條問題嗎",
         "coach_mode": state["coach_mode"],
         "advance_listener": True,
         "show_coaching": show_coaching,
