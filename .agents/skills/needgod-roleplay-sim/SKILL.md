@@ -19,10 +19,11 @@ Run a dynamic, one-question-at-a-time NeedGod evangelism roleplay in natural Can
 **Always** use [sim_state.py](./scripts/sim_state.py) as the single source of truth for premise/conclusion math, advancement guardrails, `coach_mode`, verbatim coaching options from `references/questions.md`, and rendering the locked 3-line progress block. Never hand-craft the 3-line progress block or hand-pick coaching options when the script provides them.
 
 * **Initialize / switch persona**:
-  `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py init --persona moralist` (choices: `moralist`, `atheist`, `agnostic`, `christian`; optional `--coach auto|on|off`)
+  `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py init --persona moralist` (choices: `moralist`, `atheist`, `agnostic`, `christian`; optional `--preset P0,P1a,...` to set custom initial fulfilled premises; optional `--coach auto|on|off`). Phase skipping (`[⏭已跳過]`) is **never hardcoded**—it is derived automatically whenever all premises in Law (`P1a`–`P1d`) or Gospel (`P2a`–`P2c`) are already fulfilled.
 * **Every user turn**:
   `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py turn [flags]`
   * `--flip P1a` (comma-separated premises **only** when the listener's reply on this turn genuinely concedes them)
+  * `--unflip P2b,P2c` (when Stage 3 Testing exposes that a pre-fulfilled premise—such as in a self-professed Christian—is actually not held, automatically expanding that skipped stage back out to show the missing premises)
   * `--stage-attempt 2` or `--stage-attempt 4` (whenever the user attempts Gospel or Discipleship, so the script enforces guardrails deterministically)
   * `--testing loop|q17_ok|q19_ok|passed` (in Stage 3: `q17_ok` after works-free third-person 「因為耶穌」, `q19_ok` after 100% assurance, `loop` on relapse)
   * `--t3` (when the listener genuinely accepts `T3` 行善出於感恩)
@@ -110,4 +111,4 @@ Always render the live progress snapshot using this exact 3-line fenced `text` b
 * **Never bundle multiple questions into a single choice**: Keep every suggested option to one crisp question or one analogy from `references/questions.md` so the user practices realistic conversational pacing.
 * **Do not leak suggested options when coaching is hidden**: When `coach_mode` hides coaching on a smooth turn (or in `off` mode), output only the listener's reply and the locked 3-line progress block.
 * **Do not make the listener capitulate too easily**: A generic statement like "you are a sinner" should not flip `P1a`, and saying "Jesus loves you" should not flip `T1` or `P2b`. Require concrete self-examination or a fitting analogy from `references/questions.md`.
-* **Respect the skip path accurately**: Only skip Stages 1-2 to Stage 3 when the listener identifies as a self-professed Christian; do not skip for agnostics who merely had childhood baptism.
+* **Derive stage skips from fulfilled premises**: Personas define preset initial premises (e.g., a self-professed Christian starts with `P0`–`P2c` preset fulfilled, which naturally skips Law & Gospel to Stage 3 Testing). If Testing reveals a missing premise (e.g., relying on good works), pass `--unflip` so the skipped stage expands back out automatically. Do not preset Law/Gospel fulfilled for agnostics who merely had childhood baptism.

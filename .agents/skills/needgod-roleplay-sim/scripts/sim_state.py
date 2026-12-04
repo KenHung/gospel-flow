@@ -23,30 +23,28 @@ from typing import Any
 DEFAULT_STATE_PATH = Path("/tmp/needgod_sim_state.json")
 QUESTIONS_MD_PATH = Path(__file__).resolve().parent.parent / "references" / "questions.md"
 
+LAW_PREMISES = ("P1a", "P1b", "P1c", "P1d")
+GOSPEL_PREMISES = ("P2a", "P2b", "P2c")
+VALID_PREMISES = ("P0", *LAW_PREMISES, *GOSPEL_PREMISES)
+
 PERSONA_PRESETS: dict[str, dict[str, Any]] = {
     "moralist": {
         "label": "阿明（覺得自己係好人，靠做好事上天堂）",
-        "P0": True,
-        "skip_law_gospel": False,
+        "premises": ["P0"],
     },
     "atheist": {
         "label": "阿傑（無神論者，唔信有神，信科學同大爆炸）",
-        "P0": False,
-        "skip_law_gospel": False,
+        "premises": [],
     },
     "agnostic": {
         "label": "阿文（不可知論者，唔確定有冇神，覺得死咗就冇）",
-        "P0": False,
-        "skip_law_gospel": False,
+        "premises": [],
     },
     "christian": {
         "label": "阿欣（自稱基督徒，自細返教會）",
-        "P0": True,
-        "skip_law_gospel": True,
+        "premises": ["P0", "P1a", "P1b", "P1c", "P1d", "P2a", "P2b", "P2c"],
     },
 }
-
-VALID_PREMISES = ("P0", "P1a", "P1b", "P1c", "P1d", "P2a", "P2b", "P2c")
 
 # Ordered mapping from premise/stage to next sequential Q numbers in questions.md
 PREMISE_NEXT_QS: dict[str, list[str]] = {
@@ -130,12 +128,18 @@ def parse_questions_md(path: Path) -> tuple[dict[str, str], list[tuple[str, str]
 
 def compute_conclusions(state: dict[str, Any]) -> dict[str, bool]:
     p = state["premises"]
-    skip = state["skip_law_gospel"]
-    t1 = True if skip else (p["P1a"] and p["P1b"] and p["P1c"] and p["P1d"])
-    t2a = True if skip else (t1 and p["P2a"] and p["P2b"])
-    t2b = True if skip else (t2a and p["P2a"] and p["P2c"])
+    t1 = p["P1a"] and p["P1b"] and p["P1c"] and p["P1d"]
+    t2a = t1 and p["P2a"] and p["P2b"]
+    t2b = t2a and p["P2a"] and p["P2c"]
     t3 = bool(state.get("t3", False))
     return {"T1": t1, "T2a": t2a, "T2b": t2b, "T3": t3}
+
+
+def stage_is_prefulfilled(state: dict[str, Any], stage_premises: tuple[str, ...]) -> bool:
+    """A stage is skipped purely as a result of all its premises being pre-fulfilled."""
+    p = state["premises"]
+    prefulfilled = set(state.get("prefulfilled_premises", []))
+    return all(p.get(k, False) and k in prefulfilled for k in stage_premises)
 
 
 def icon_premise(val: bool, name: str, just_flipped: set[str]) -> str:
@@ -159,10 +163,11 @@ def render_progress_block(
     c = compute_conclusions(state)
 
     p0_icon = icon_premise(p["P0"], "P0", just_flipped)
+    law_skipped = stage_is_prefulfilled(state, LAW_PREMISES)
+    gospel_skipped = law_skipped and stage_is_prefulfilled(state, GOSPEL_PREMISES)
 
-    if state["skip_law_gospel"]:
+    if law_skipped:
         line1 = f"🌍創造主{p0_icon} │ ⚖️律法 [⏭已跳過] ➔ ⏭已跳過"
-        line2 = "✝️福音 [⏭已跳過] ➔ ⏭已跳過"
     else:
         law_parts = " ".join([
             f"{icon_premise(p['P1a'], 'P1a', just_flipped)}罪",
@@ -172,6 +177,9 @@ def render_progress_block(
         ])
         line1 = f"🌍創造主{p0_icon} │ ⚖️律法 [{law_parts}] ➔ {icon_conclusion(c['T1'], 'T1', just_derived)}應下地獄"
 
+    if gospel_skipped:
+        line2 = "✝️福音 [⏭已跳過] ➔ ⏭已跳過"
+    else:
         gospel_parts = " ".join([
             f"{icon_premise(p['P2a'], 'P2a', just_flipped)}耶穌承擔100%",
             f"{icon_premise(p['P2b'], 'P2b', just_flipped)}免費禮物",
@@ -196,12 +204,9 @@ def render_progress_block(
 
 def current_focus_key(state: dict[str, Any]) -> str:
     p = state["premises"]
-    if not p["P0"]:
-        return "P0"
-    if not state["skip_law_gospel"]:
-        for key in ("P1a", "P1b", "P1c", "P1d", "P2a", "P2b", "P2c"):
-            if not p[key]:
-                return key
+    for key in VALID_PREMISES:
+        if not p[key]:
+            return key
     if state["testing_status"] != "passed":
         if not state["q17_passed"]:
             return "testing_q17"
@@ -271,12 +276,21 @@ def lint_reply(text: str) -> list[str]:
 
 def cmd_init(args: argparse.Namespace) -> dict[str, Any]:
     preset = PERSONA_PRESETS[args.persona]
+    initial_true: list[str]
+    if args.preset is not None:
+        initial_true = [x.strip() for x in args.preset.split(",") if x.strip()]
+        for k in initial_true:
+            if k not in VALID_PREMISES:
+                raise SystemExit(f"Invalid preset premise: {k}. Valid: {', '.join(VALID_PREMISES)}")
+    else:
+        initial_true = list(preset["premises"])
+
     state: dict[str, Any] = {
         "persona": args.persona,
         "persona_label": preset["label"],
-        "skip_law_gospel": preset["skip_law_gospel"],
         "coach_mode": args.coach,
-        "premises": {k: False for k in VALID_PREMISES},
+        "premises": {k: (k in initial_true) for k in VALID_PREMISES},
+        "prefulfilled_premises": initial_true,
         "q17_passed": False,
         "q19_passed": False,
         "testing_status": "pending",
@@ -284,7 +298,6 @@ def cmd_init(args: argparse.Namespace) -> dict[str, Any]:
         "last_focus": None,
         "stuck_turns": 0,
     }
-    state["premises"]["P0"] = preset["P0"]
     state["last_focus"] = current_focus_key(state)
 
     args.state.parent.mkdir(parents=True, exist_ok=True)
@@ -346,9 +359,21 @@ def cmd_turn(args: argparse.Namespace) -> dict[str, Any]:
         if args.flip
         else []
     )
-    for f in requested_flips:
+    requested_unflips = (
+        [x.strip() for x in args.unflip.split(",") if x.strip()]
+        if args.unflip
+        else []
+    )
+    for f in requested_flips + requested_unflips:
         if f not in VALID_PREMISES:
             raise SystemExit(f"Invalid premise: {f}. Valid: {', '.join(VALID_PREMISES)}")
+
+    # Unflip any premises revealed to be unfulfilled (e.g., during Stage 3 Testing)
+    prefulfilled = set(state.get("prefulfilled_premises", []))
+    for u in requested_unflips:
+        state["premises"][u] = False
+        prefulfilled.discard(u)
+    state["prefulfilled_premises"] = sorted(prefulfilled)
 
     # Deterministic advancement guardrails
     stage2_attempt = (args.stage_attempt == 2) or any(f.startswith("P2") for f in requested_flips)
@@ -367,9 +392,9 @@ def cmd_turn(args: argparse.Namespace) -> dict[str, Any]:
             state["premises"][f] = True
             just_flipped.add(f)
 
-    # Apply Stage 3 testing updates (only if T2b is established or skip path)
+    # Apply Stage 3 testing updates (only if T2b is established)
     mid_c = compute_conclusions(state)
-    if args.testing and (mid_c["T2b"] or state["skip_law_gospel"]):
+    if args.testing and mid_c["T2b"]:
         if args.testing == "loop":
             state["testing_status"] = "loop"
         elif args.testing == "pending":
@@ -451,12 +476,14 @@ def main() -> None:
 
     p_init = sub.add_parser("init")
     p_init.add_argument("--persona", choices=list(PERSONA_PRESETS.keys()), default="moralist")
+    p_init.add_argument("--preset", type=str, default=None, help="Override preset fulfilled premises, e.g. P0,P1a,P1b,P1c,P1d")
     p_init.add_argument("--coach", choices=["auto", "on", "off"], default="auto")
     p_init.add_argument("--state", type=Path, default=DEFAULT_STATE_PATH)
     p_init.add_argument("--json", action="store_true", help="Output raw JSON instead of ready-to-copy markdown")
 
     p_turn = sub.add_parser("turn")
     p_turn.add_argument("--flip", type=str, default="")
+    p_turn.add_argument("--unflip", type=str, default="", help="Mark premises as unfulfilled when exposed in testing")
     p_turn.add_argument("--stage-attempt", type=int, choices=[1, 2, 3, 4], default=None)
     p_turn.add_argument("--testing", choices=["pending", "loop", "q17_ok", "q19_ok", "passed"], default=None)
     p_turn.add_argument("--t3", action="store_true")

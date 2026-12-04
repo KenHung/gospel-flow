@@ -111,15 +111,36 @@ def run_unit_tests() -> tuple[bool, list[str]]:
         o = run_sim(state_file, "turn", "--stage-attempt", "2")
         check("coach_off_hides_on_guardrail", o["show_coaching"] is False)
 
-        # 10. Christian skip path preserves locked 3-line template
+        # 10. Christian preset derives skip purely from fulfilled premises (no hardcoded skip flag)
         o = run_sim(state_file, "init", "--persona", "christian")
         lines = o["progress_block"].splitlines()
         check(
             "christian_skip_3_lines",
             len(lines) == 5 and "[⏭已跳過]" in lines[1] and "[⏭已跳過]" in lines[2],
         )
+        st = run_sim(state_file, "status")
+        check("no_hardcoded_skip_flag", "skip_law_gospel" not in st["state"])
 
-        # 11. Default non-JSON output has raw multiline PROGRESS_BLOCK (no escaped \n)
+        # 11. Unflipping a premise in Testing dynamically expands the skipped Gospel stage
+        o = run_sim(state_file, "turn", "--unflip", "P2c")
+        lines = o["progress_block"].splitlines()
+        check(
+            "unflip_expands_skipped_stage",
+            "[⏭已跳過]" in lines[1]
+            and "[⏭已跳過]" not in lines[2]
+            and "❌單靠耶穌" in lines[2]
+            and "🔒100%得救把握" in lines[2],
+        )
+
+        # 12. Custom --preset with Law fulfilled skips ONLY Law, keeping Gospel active
+        o = run_sim(state_file, "init", "--persona", "moralist", "--preset", "P0,P1a,P1b,P1c,P1d")
+        lines = o["progress_block"].splitlines()
+        check(
+            "preset_law_only_skip",
+            "[⏭已跳過]" in lines[1] and "❌耶穌承擔100%" in lines[2],
+        )
+
+        # 13. Default non-JSON output has raw multiline PROGRESS_BLOCK (no escaped \n)
         proc = subprocess.run(
             [sys.executable, str(SIM_STATE_SCRIPT), "init", "--persona", "moralist", "--state", str(state_file)],
             capture_output=True,
