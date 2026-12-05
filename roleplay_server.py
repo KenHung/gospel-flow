@@ -57,7 +57,8 @@ def snapshot() -> dict:
             "prefulfilled": st["state"].get("prefulfilled_premises", []),
             "asked": st["state"].get("asked", []), "objection": st["state"].get("objection"),
             "coach_mode": st["state"]["coach_mode"], "progress_block": st["progress_block"],
-            "persona_label": st["state"]["persona_label"]}
+            "persona_label": st["state"]["persona_label"],
+            "persona_card": st["state"].get("persona_card", {})}
 
 
 def agy_call(sys_prompt: str, user_text: str, schema: dict | None = None) -> dict:
@@ -79,7 +80,7 @@ def llm_judge(user_text: str) -> dict:
     cat = sim("catalog")
     snap = snapshot()
     sys_prompt = f"""You role-play a real everyday Cantonese-speaking listener in a NeedGod evangelism practice.
-Persona: {snap['persona_label']}. Premises currently held: {json.dumps(snap['premises'])}.
+Persona: {snap['persona_label']}. Persona card (follow its tone, difficulty and any notes/extra requirements strictly): {json.dumps(snap['persona_card'], ensure_ascii=False)}. Premises currently held: {json.dumps(snap['premises'])}.
 Rules: reply in short natural Cantonese (Traditional Chinese). Never mention question numbers, stages, or premise IDs.
 When agreeing to a leading question, be very brief. When disagreeing, give concrete everyday objections.
 Only flip a premise if YOUR reply on this turn genuinely concedes it. Don't capitulate easily.
@@ -102,6 +103,42 @@ Return JSON only: {{"listener": str, "asked": [question ids or []], "flip": [pre
     return json.loads(out["candidates"][0]["content"]["parts"][0]["text"])
 
 
+PERSONA_SCHEMA = {"type": "object", "properties": {
+    "label": {"type": "string"}, "premises": {"type": "array", "items": {"type": "string"}},
+    "tone": {"type": "string"}, "difficulty": {"type": "string"},
+    "objections": {"type": "array", "items": {"type": "string"}}, "notes": {"type": "string"}},
+    "required": ["label", "premises"]}
+VALID_PREMS = ["P0", "P1a", "P1b", "P1c", "P1d", "P2a", "P2b", "P2c"]
+
+
+def build_persona(text: str, difficulty: str) -> dict:
+    """Turn free-text description into a sim_state persona card."""
+    text = text.strip()
+    if not BACKEND:
+        return {"label": (text[:24] or "自訂聽眾"), "premises": ["P0"], "difficulty": difficulty, "notes": text}
+    cat = sim("catalog")
+    sys_prompt = f"""Convert the user's free-text description of a listener into a persona card for a NeedGod evangelism roleplay.
+label: short Cantonese name + one-line description, e.g. "阿玲（佛教徒，語氣溫和）".
+premises: premises the person ALREADY genuinely holds, chosen honestly from {VALID_PREMS}
+(P0 創造主存在, P1a 自己有罪, P1b 神公義必罰, P1c 罰係永刑, P1d 靠己不能消罪, P2a 耶穌承擔100%, P2b 禮物憑信接受, P2c 單單依靠耶穌). Be conservative; a non-believer has [] and an atheist excludes P0.
+tone: short Cantonese tone description. difficulty: easy|normal|hard (requested: {difficulty}).
+objections: up to 3 likely objection IDs from {json.dumps(list(cat['objections']), ensure_ascii=False)}.
+notes: any extra requirements from the user, verbatim-ish (speech style, background, behaviours, length...). Return JSON only."""
+    card = (agy_call(sys_prompt, text, PERSONA_SCHEMA) if BACKEND == "agy" else None)
+    if card is None:
+        body = {"systemInstruction": {"parts": [{"text": sys_prompt}]}, "contents": [{"role": "user", "parts": [{"text": text}]}],
+                "generationConfig": {"responseMimeType": "application/json"}}
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={KEY}",
+            data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            card = json.loads(json.load(r)["candidates"][0]["content"]["parts"][0]["text"])
+    card["premises"] = [p for p in card.get("premises", []) if p in VALID_PREMS]
+    card["objections"] = [o for o in card.get("objections", []) if o in cat["objections"]]
+    card["difficulty"] = difficulty if difficulty in ("easy", "normal", "hard") else card.get("difficulty", "normal")
+    return card
+
+
 HINT_SCHEMA = {"type": "object", "properties": {
     "diagnosis": {"type": "string"},
     "options": {"type": "array", "items": {"type": "object", "properties": {
@@ -121,7 +158,7 @@ def dynamic_hint(static_coaching: str | None) -> dict:
     convo = "\n".join(("傳道者: " if h["who"] == "user" else "聽眾: ") + h["text"] for h in HISTORY) or "(未開始)"
     sys_prompt = f"""You are a NeedGod evangelism coach. Look at the conversation and suggest what the evangelist (傳道者) could say NEXT, in natural Cantonese.
 Current focus premise: {f}. Premises held by listener: {json.dumps(snap['premises'])}. Questions already asked: {snap['asked']}.
-Active listener objection: {obj}. Persona: {snap['persona_label']}.
+Active listener objection: {obj}. Persona: {snap['persona_label']}. Persona card: {json.dumps(snap['persona_card'], ensure_ascii=False)}.
 REFERENCE script questions for this focus: {json.dumps(qs, ensure_ascii=False)}
 REFERENCE rebuttal for the objection: {json.dumps(cat['objections'].get(obj), ensure_ascii=False) if obj else 'none'}
 Static engine hint (fallback): {static_coaching}
@@ -216,6 +253,8 @@ class H(SimpleHTTPRequestHandler):
                 sim(*args)
                 HISTORY.extend([{"who": "user", "text": OPENER}, {"who": "listener", "text": OPENER_REPLY}])
                 return self.send_json({"snapshot": snapshot(), "opener": OPENER, "opener_reply": OPENER_REPLY})
+            if self.path == "/api/persona":
+                return self.send_json({"card": build_persona(d.get("text", ""), d.get("difficulty", "normal"))})
             if self.path == "/api/hint":
                 return self.send_json(dynamic_hint(d.get("static")))
             if self.path == "/api/turn":

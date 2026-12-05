@@ -168,12 +168,18 @@
     } finally { busy = false; $("send").disabled = false; $("input").focus(); }
   }
 
-  async function start() {
+  async function start(personaJson) {
     $("log").innerHTML = "";
-    const r = await api("/api/init", { persona: $("persona").value, coach: $("coachMode").value });
+    const body = { coach: $("coachMode").value };
+    if (personaJson) body.persona_json = personaJson; else body.persona = $("persona").value;
+    const r = await api("/api/init", body);
     add("sys", "你扮演佈道者，右邊係聽眾嘅內部狀態。可以用 <b>提示</b> 取得教練建議。");
     add("me", esc(r.opener), "你（開場白）");
     add("them", esc(r.opener_reply), esc(r.snapshot.persona_label.split("（")[0]));
+    if (personaJson) {
+      const c = personaJson;
+      add("sys", `🎭 自訂聽眾：<b>${esc(c.label)}</b><br>已信前提：${(c.premises || []).join(", ") || "無"} · 難度：${esc(c.difficulty || "normal")}${c.tone ? " · 語氣：" + esc(c.tone) : ""}${c.notes ? "<br>要求：" + esc(c.notes) : ""}`);
+    }
     fresh = []; render(r.snapshot, null);
   }
 
@@ -200,8 +206,27 @@
   });
   $("input").addEventListener("input", (e) => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; });
   $("hintBtn").addEventListener("click", () => send("", true));
-  $("restart").addEventListener("click", start);
-  $("persona").addEventListener("change", start);
+  let customCard = null;
+  $("restart").addEventListener("click", () => start($("persona").value === "custom" ? customCard : null));
+  $("persona").addEventListener("change", () => {
+    if ($("persona").value === "custom") $("customDlg").showModal(); else start();
+  });
+  const closeCustom = () => { $("customDlg").close(); if (!customCard) $("persona").value = "moralist"; };
+  $("customClose").addEventListener("click", closeCustom);
+  $("customCancel").addEventListener("click", closeCustom);
+  $("customGo").addEventListener("click", async () => {
+    const text = $("customText").value.trim();
+    if (!text) return;
+    const b = $("customGo"); b.disabled = true; b.setAttribute("aria-busy", "true");
+    try {
+      const r = await api("/api/persona", { text, difficulty: $("customDiff").value });
+      customCard = r.card;
+      $("customDlg").close();
+      await start(customCard);
+    } catch (e) { alert("無法建立角色：" + e.message); }
+    finally { b.disabled = false; b.removeAttribute("aria-busy"); }
+  });
+  $("editCustom").addEventListener("click", () => { $("persona").value = "custom"; $("customDlg").showModal(); });
   $("coachCard").addEventListener("click", (e) => {
     const b = e.target.closest(".opt");
     if (!b) return;

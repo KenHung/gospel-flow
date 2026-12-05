@@ -35,7 +35,9 @@
           <option value="atheist">無神論者</option>
           <option value="agnostic">不可知論者</option>
           <option value="christian">自稱基督徒</option>
+          <option value="custom">✏️ 自訂…</option>
         </select>
+        <button id="editCustom" class="outline secondary" title="自訂聽眾"><i class="fa-solid fa-user-pen"></i></button>
         <select id="coachMode" aria-label="教練模式" title="教練提示">
           <option value="auto">教練：自動</option>
           <option value="on">教練：常開</option>
@@ -120,6 +122,27 @@
       </article>
     </aside>
   </main>
+
+  <dialog id="customDlg">
+    <article>
+      <header><button aria-label="Close" rel="prev" id="customClose"></button><strong>✏️ 自訂聽眾</strong></header>
+      <label>角色描述 / 額外要求（自由輸入）
+        <textarea id="customText" rows="6" placeholder="例：佛教徒阿媽，60 歲，語氣溫和但好堅持；信有神但覺得人人都有佛性，唔肯承認自己有罪。講嘢簡短，偶爾打岔講返屋企事。"></textarea>
+      </label>
+      <label>難度
+        <select id="customDiff">
+          <option value="easy">容易（容易接受）</option>
+          <option value="normal" selected>普通</option>
+          <option value="hard">困難（多反駁、難說服）</option>
+        </select>
+      </label>
+      <small class="rp-muted">AI 會將描述轉成聽眾設定（已信嘅前提、語氣、常見反駁），之後每句回覆都會遵守。</small>
+      <footer>
+        <button class="secondary" id="customCancel">取消</button>
+        <button id="customGo">開始練習</button>
+      </footer>
+    </article>
+  </dialog>
 
   <script src="./roleplay.js"></script>
 </body>
