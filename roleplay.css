@@ -117,3 +117,7 @@ body:has(.rp) > main.rp { --pico-block-spacing-vertical: 0; }
 .rp-card details > pre { margin-top: .6rem; }
 .rp.collapsed { grid-template-columns: minmax(0, 1fr); }
 .rp.collapsed .rp-side { display: none; }
+
+.rp-diag { font-size: .82rem; margin-bottom: .5rem; padding: .4rem .6rem; border-radius: 8px; background: color-mix(in srgb, #f5b800 12%, transparent); }
+.rp-ref { margin-top: .4rem; }
+.rp-ref > summary { font-size: .75rem; font-weight: 500; color: var(--pico-muted-color); margin-bottom: .4rem; }

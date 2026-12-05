@@ -96,10 +96,25 @@
     $("focus").innerHTML = h;
   }
 
+  let hintSeq = 0;
+  async function loadDynamicHint(txt) {
+    const seq = ++hintSeq;
+    $("dynHint").innerHTML = '<div class="rp-muted"><i class="fa-solid fa-spinner fa-spin"></i> 根據對話生成建議中…</div>';
+    try {
+      const h = await api("/api/hint", { static: txt });
+      if (seq !== hintSeq) return;
+      $("dynHint").innerHTML = `<div class="rp-diag">${esc(h.diagnosis)}</div>` + h.options.map((o) =>
+        `<button class="opt outline" data-ins="${esc(o.say).replace(/"/g, "&quot;")}" data-asked="${esc((o.ref || "").match(/^Q\d+[a-z]?$/) ? o.ref : "")}"><b>${esc(o.ref || "建議")} · ${esc(o.why)}</b>${esc(o.say)}</button>`).join("");
+    } catch (e) {
+      if (seq === hintSeq) $("dynHint").innerHTML = '<div class="rp-muted">（動態建議暫時未能生成，請參考下方劇本原文）</div>';
+    }
+  }
+
   function renderCoach(res) {
     const txt = res && res.show_coaching && res.coaching;
     $("coachCard").hidden = !txt;
-    if (!txt) return;
+    if (!txt) { hintSeq++; return; }
+    if (cfg.llm) loadDynamicHint(txt); else $("dynHint").innerHTML = "";
     const lines = txt.split("\n");
     $("coachHead").innerHTML = esc(lines[0].replace(/\*\*/g, "").replace(/`/g, ""));
     $("coachOpts").innerHTML = lines.slice(1).map((l) => {
@@ -156,7 +171,9 @@
   async function start() {
     $("log").innerHTML = "";
     const r = await api("/api/init", { persona: $("persona").value, coach: $("coachMode").value });
-    add("sys", `🗣️ 開場白：${esc(r.opener)}<br>你扮演佈道者，右邊係聽眾嘅內部狀態。可以用 <b>提示</b> 取得教練建議。`);
+    add("sys", "你扮演佈道者，右邊係聽眾嘅內部狀態。可以用 <b>提示</b> 取得教練建議。");
+    add("me", esc(r.opener), "你（開場白）");
+    add("them", esc(r.opener_reply), esc(r.snapshot.persona_label.split("（")[0]));
     fresh = []; render(r.snapshot, null);
   }
 
@@ -185,7 +202,7 @@
   $("hintBtn").addEventListener("click", () => send("", true));
   $("restart").addEventListener("click", start);
   $("persona").addEventListener("change", start);
-  $("coachOpts").addEventListener("click", (e) => {
+  $("coachCard").addEventListener("click", (e) => {
     const b = e.target.closest(".opt");
     if (!b) return;
     $("input").value = b.dataset.ins;

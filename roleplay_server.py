@@ -38,6 +38,7 @@ SCHEMA = {"type": "object", "properties": {
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 HISTORY: list[dict] = []
 OPENER = "Hi, 可以問你一條問題嗎"
+OPENER_REPLY = "好呀，咩問題？"
 
 
 def sim(*args: str) -> dict:
@@ -59,11 +60,11 @@ def snapshot() -> dict:
             "persona_label": st["state"]["persona_label"]}
 
 
-def agy_call(sys_prompt: str, user_text: str) -> dict:
+def agy_call(sys_prompt: str, user_text: str, schema: dict | None = None) -> dict:
     convo = "\n".join(("傳道者: " if h["who"] == "user" else "聽眾: ") + h["text"] for h in HISTORY)
     prompt = (sys_prompt + "\n\nYou are a pure text generator: do not use tools or read files.\n"
               f"Conversation so far:\n{convo}\n\n傳道者: {user_text}\n\nNow produce the listener's next reply and judgments as JSON.")
-    cmd = [AGY, "-p", prompt, "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
+    cmd = [AGY, "-p", prompt, "--output-format", "json", "--json-schema", json.dumps(schema or SCHEMA),
            "--disable-slash-commands"] + (["--model", AGY_MODEL] if AGY_MODEL else [])
     with tempfile.TemporaryDirectory() as cwd:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, cwd=cwd)
@@ -99,6 +100,44 @@ Return JSON only: {{"listener": str, "asked": [question ids or []], "flip": [pre
     with urllib.request.urlopen(req, timeout=60) as r:
         out = json.load(r)
     return json.loads(out["candidates"][0]["content"]["parts"][0]["text"])
+
+
+HINT_SCHEMA = {"type": "object", "properties": {
+    "diagnosis": {"type": "string"},
+    "options": {"type": "array", "items": {"type": "object", "properties": {
+        "say": {"type": "string"}, "why": {"type": "string"}, "ref": {"type": "string"}},
+        "required": ["say", "why"]}}}, "required": ["diagnosis", "options"]}
+
+
+def dynamic_hint(static_coaching: str | None) -> dict:
+    """Context-aware coaching grounded in the script/rebuttal references."""
+    if not BACKEND:
+        raise RuntimeError("NO_LLM")
+    cat = sim("catalog")
+    snap = snapshot()
+    f = snap["focus"]
+    qs = {k: v for k, v in cat["questions"].items() if f and f"|{f}]" in v}
+    obj = snap.get("objection")
+    convo = "\n".join(("傳道者: " if h["who"] == "user" else "聽眾: ") + h["text"] for h in HISTORY) or "(未開始)"
+    sys_prompt = f"""You are a NeedGod evangelism coach. Look at the conversation and suggest what the evangelist (傳道者) could say NEXT, in natural Cantonese.
+Current focus premise: {f}. Premises held by listener: {json.dumps(snap['premises'])}. Questions already asked: {snap['asked']}.
+Active listener objection: {obj}. Persona: {snap['persona_label']}.
+REFERENCE script questions for this focus: {json.dumps(qs, ensure_ascii=False)}
+REFERENCE rebuttal for the objection: {json.dumps(cat['objections'].get(obj), ensure_ascii=False) if obj else 'none'}
+Static engine hint (fallback): {static_coaching}
+Rules: 1) First diagnose in 1-2 short sentences what the listener just said/means and why the focus premise isn't conceded yet (in Cantonese, may name the premise ID).
+2) Give 2-3 options. Each 'say' is ONE short sentence/question the evangelist can say, adapted to the listener's actual words (e.g. refer to their example), but faithful to the reference questions/rebuttals — adapt wording, don't invent new theology and don't bundle several questions. 'why' = brief reason. 'ref' = the reference ID used (e.g. Q7 or the objection ID).
+3) Don't repeat what the evangelist already said verbatim. Return JSON only."""
+    prompt = f"Conversation:\n{convo}\n\nSuggest the evangelist's next move."
+    if BACKEND == "agy":
+        return agy_call(sys_prompt, prompt, HINT_SCHEMA)
+    body = {"systemInstruction": {"parts": [{"text": sys_prompt}]}, "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.6}}
+    req = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={KEY}",
+        data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(json.load(r)["candidates"][0]["content"]["parts"][0]["text"])
 
 
 def do_turn(d: dict) -> dict:
@@ -175,7 +214,10 @@ class H(SimpleHTTPRequestHandler):
                 if d.get("persona_json"): args += ["--persona-json", json.dumps(d["persona_json"], ensure_ascii=False)]
                 else: args += ["--persona", d.get("persona", "moralist")]
                 sim(*args)
-                return self.send_json({"snapshot": snapshot(), "opener": OPENER})
+                HISTORY.extend([{"who": "user", "text": OPENER}, {"who": "listener", "text": OPENER_REPLY}])
+                return self.send_json({"snapshot": snapshot(), "opener": OPENER, "opener_reply": OPENER_REPLY})
+            if self.path == "/api/hint":
+                return self.send_json(dynamic_hint(d.get("static")))
             if self.path == "/api/turn":
                 return self.send_json(do_turn(d))
             self.send_json({"error": "not found"}, 404)
