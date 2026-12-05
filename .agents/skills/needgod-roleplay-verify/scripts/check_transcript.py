@@ -2,8 +2,8 @@
 """Automated verification suite for needgod-roleplay-sim.
 
 Modes:
-  --unit-test          Run deterministic unit tests against needgod-roleplay-sim/scripts/sim_state.py
   --transcript PATH    Lint a recorded markdown roleplay transcript for spec/format/4th-wall bugs
+(sim_state.py unit tests live in ../tests: uv run --with pytest pytest <tests dir>)
 """
 
 from __future__ import annotations
@@ -11,145 +11,19 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
-SIM_STATE_SCRIPT = (
-    Path(__file__).resolve().parent.parent.parent
-    / "needgod-roleplay-sim"
-    / "scripts"
-    / "sim_state.py"
-)
-
+# Post-hoc transcript heuristic (report-only). ID tokens use ASCII lookarounds because `\b`
+# does not fire between CJK characters and ASCII (e.g. 「問我Q17」).
+_ID = r"(?<![A-Za-z0-9]){}(?![A-Za-z0-9])"
 FOURTH_WALL_PATTERNS = [
-    re.compile(r"\bQ\d{1,2}[ab]?\b", re.IGNORECASE),
-    re.compile(r"\bP[0-2][a-d]?\b"),
-    re.compile(r"\bT[1-3][ab]?\b"),
+    re.compile(_ID.format(r"[Qq]\d{1,2}[ab]?")),
+    re.compile(_ID.format(r"P[0-2][a-d]?")),
+    re.compile(_ID.format(r"T[1-3][ab]?")),
     re.compile(r"(律法階段|福音階段|測驗階段|栽培階段|跳關|未接受測試|通過檢驗|回圈重溫)"),
 ]
-
-
-def run_sim(state_file: Path, *args: str) -> dict[str, Any]:
-    cmd = [sys.executable, str(SIM_STATE_SCRIPT), *args, "--state", str(state_file), "--json"]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    return json.loads(proc.stdout)
-
-
-def run_unit_tests() -> tuple[bool, list[str]]:
-    results: list[str] = []
-    passed = True
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        state_file = Path(tmpdir) / "state.json"
-
-        def check(name: str, cond: bool, detail: str = "") -> None:
-            nonlocal passed
-            if cond:
-                results.append(f"PASS: {name}")
-            else:
-                passed = False
-                results.append(f"FAIL: {name}" + (f" ({detail})" if detail else ""))
-
-        # 1. Default init
-        o = run_sim(state_file, "init", "--persona", "moralist")
-        check("init_default_p0", "🌍創造主✅" in o["progress_block"])
-        check("init_auto_quiet", o["show_coaching"] is False)
-        check("init_3_lines", len(o["progress_block"].splitlines()) == 5)
-
-        # 2. Stage 1->2 guardrail
-        o = run_sim(state_file, "turn", "--stage-attempt", "2")
-        check("guardrail_stage1_to_2", o["guardrail"] == "stage1_to_2" and o["show_coaching"])
-        check("verbatim_coaching_q2", "Q2：" in (o["coaching_block"] or ""))
-
-        # 3. Hint does not advance listener
-        o = run_sim(state_file, "turn", "--hint")
-        check("hint_no_advance", o["advance_listener"] is False and o["show_coaching"])
-
-        # 4. Law flips -> T1 newly derived with ✨✅ (never ✨🔒)
-        o = run_sim(state_file, "turn", "--flip", "P1a,P1b,P1c,P1d")
-        check(
-            "t1_newly_derived_icon",
-            "✨✅應下地獄" in o["progress_block"] and "✨🔒" not in o["progress_block"],
-        )
-
-        # 5. Gospel flips -> T2a & T2b newly derived with ✨✅
-        o = run_sim(state_file, "turn", "--flip", "P2a,P2b,P2c")
-        check(
-            "t2_newly_derived_icons",
-            "✨✅只有信耶穌上天堂" in o["progress_block"]
-            and "✨✅100%得救把握" in o["progress_block"]
-            and "✨🔒" not in o["progress_block"],
-        )
-
-        # 6. Stage 3->4 guardrail + fourth-wall linter
-        o = run_sim(
-            state_file,
-            "turn",
-            "--stage-attempt",
-            "4",
-            "--check-reply",
-            "你頭先仲未問我 Q17，又跳去栽培階段！",
-        )
-        check("guardrail_stage3_to_4", o["guardrail"] == "stage3_to_4")
-        check("fourth_wall_linter", len(o["reply_lint_warnings"]) >= 2)
-
-        # 7. Stage 3 dual-gating (Q17 alone does not pass; Q17 + Q19 passes)
-        o = run_sim(state_file, "turn", "--testing", "q17_ok")
-        check("testing_q17_only_pending", "⏳待檢驗" in o["progress_block"])
-        o = run_sim(state_file, "turn", "--testing", "q19_ok")
-        check("testing_q17_and_q19_passed", "✅通過檢驗" in o["progress_block"])
-
-        # 8. T3 -> debrief_ready
-        o = run_sim(state_file, "turn", "--t3")
-        check("t3_debrief_ready", o["debrief_ready"] is True and "✨✅行善出於感恩" in o["progress_block"])
-
-        # 9. Coach mode off hides coaching even on guardrail
-        o = run_sim(state_file, "init", "--persona", "moralist", "--coach", "off")
-        o = run_sim(state_file, "turn", "--stage-attempt", "2")
-        check("coach_off_hides_on_guardrail", o["show_coaching"] is False)
-
-        # 10. Christian preset derives skip purely from fulfilled premises (no hardcoded skip flag)
-        o = run_sim(state_file, "init", "--persona", "christian")
-        lines = o["progress_block"].splitlines()
-        check(
-            "christian_skip_3_lines",
-            len(lines) == 5 and "[⏭已跳過]" in lines[1] and "[⏭已跳過]" in lines[2],
-        )
-        st = run_sim(state_file, "status")
-        check("no_hardcoded_skip_flag", "skip_law_gospel" not in st["state"])
-
-        # 11. Unflipping a premise in Testing dynamically expands the skipped Gospel stage
-        o = run_sim(state_file, "turn", "--unflip", "P2c")
-        lines = o["progress_block"].splitlines()
-        check(
-            "unflip_expands_skipped_stage",
-            "[⏭已跳過]" in lines[1]
-            and "[⏭已跳過]" not in lines[2]
-            and "❌單靠耶穌" in lines[2]
-            and "🔒100%得救把握" in lines[2],
-        )
-
-        # 12. Custom --preset with Law fulfilled skips ONLY Law, keeping Gospel active
-        o = run_sim(state_file, "init", "--persona", "moralist", "--preset", "P0,P1a,P1b,P1c,P1d")
-        lines = o["progress_block"].splitlines()
-        check(
-            "preset_law_only_skip",
-            "[⏭已跳過]" in lines[1] and "❌耶穌承擔100%" in lines[2],
-        )
-
-        # 13. Default non-JSON output has raw multiline PROGRESS_BLOCK (no escaped \n)
-        proc = subprocess.run(
-            [sys.executable, str(SIM_STATE_SCRIPT), "init", "--persona", "moralist", "--state", str(state_file)],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        check("default_output_raw_markdown", "--- PROGRESS_BLOCK" in proc.stdout and "\\n🎯測驗" not in proc.stdout)
-
-    return passed, results
 
 
 def lint_transcript(path: Path) -> tuple[bool, dict[str, Any]]:
@@ -219,21 +93,10 @@ def lint_transcript(path: Path) -> tuple[bool, dict[str, Any]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify needgod-roleplay-sim skill and transcripts")
-    parser.add_argument("--unit-test", action="store_true", help="Run sim_state.py unit tests")
-    parser.add_argument("--transcript", type=Path, default=None, help="Lint a recorded markdown transcript")
+    parser.add_argument("--transcript", type=Path, required=True, help="Lint a recorded markdown transcript")
     args = parser.parse_args()
 
-    if not args.unit_test and not args.transcript:
-        parser.error("Provide --unit-test and/or --transcript PATH")
-
     overall_ok = True
-
-    if args.unit_test:
-        ok, results = run_unit_tests()
-        overall_ok = overall_ok and ok
-        print("=== sim_state.py Unit Tests ===")
-        for line in results:
-            print(line)
 
     if args.transcript:
         ok, report = lint_transcript(args.transcript)

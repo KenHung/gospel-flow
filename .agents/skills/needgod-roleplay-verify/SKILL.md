@@ -23,10 +23,10 @@ Run a repeatable, 3-layer verification suite against `needgod-roleplay-sim`:
 Always start by verifying `sim_state.py` itself:
 
 ```bash
-python3 .agents/skills/needgod-roleplay-verify/scripts/check_transcript.py --unit-test
+uv run --with pytest pytest -q .agents/skills/needgod-roleplay-verify/tests
 ```
 
-If any unit test fails, fix `needgod-roleplay-sim/scripts/sim_state.py` before running the live subagent test.
+Tests in `tests/test_sim_state.py` each drive one `init`/`turn` unit of work against a temp state file. If any fails, fix `needgod-roleplay-sim/scripts/sim_state.py` before running the live subagent test.
 
 ### 2. Launch a Roleplay Subagent
 
