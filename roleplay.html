@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeedGod 對話練習</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@300;400;500;700;900&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="./common.css">
+  <link rel="stylesheet" href="./roleplay.css">
+</head>
+
+<body>
+  <header class="site-nav">
+    <div class="container site-nav-inner">
+      <a class="site-brand" href="./index.html"><i class="fa-solid fa-comments"></i> NeedGod 佈道法</a>
+      <nav>
+        <ul class="site-links">
+          <li><a href="./questions.html">Questions</a></li>
+          <li><a href="./flashcards.html">Flashcards</a></li>
+          <li><a href="./roleplay.html" aria-current="page">Roleplay</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="rp">
+    <!-- ============ CHAT ============ -->
+    <section class="rp-chat" aria-label="對話">
+      <div class="rp-bar">
+        <select id="persona" aria-label="角色">
+          <option value="moralist">阿明 · 好人派</option>
+          <option value="atheist">無神論者</option>
+          <option value="agnostic">不可知論者</option>
+          <option value="christian">自稱基督徒</option>
+        </select>
+        <select id="coachMode" aria-label="教練模式" title="教練提示">
+          <option value="auto">教練：自動</option>
+          <option value="on">教練：常開</option>
+          <option value="off">教練：關</option>
+        </select>
+        <button id="restart" class="outline secondary"><i class="fa-solid fa-rotate-right"></i> 重新開始</button>
+        <span id="modeBadge" class="rp-badge"></span>
+        <button id="togglePanel" class="outline secondary" aria-label="顯示／隱藏內部狀態" title="內部狀態">
+          <i class="fa-solid fa-gauge-high"></i> 內部狀態
+        </button>
+      </div>
+
+      <div id="log" class="rp-log" aria-live="polite"></div>
+
+      <div id="director" class="rp-director" hidden>
+        <details open>
+          <summary><i class="fa-solid fa-clapperboard"></i> 導演模式（冇 AI 時，由你扮演聽眾並標註判斷）</summary>
+          <textarea id="dirReply" rows="2" placeholder="聽眾回覆（廣東話，唔好提 Q / P 編號）"></textarea>
+          <div class="rp-dir-grid">
+            <label>問咗邊題
+              <input id="dirAsked" list="qlist" placeholder="例：Q3（可逗號分隔）">
+            </label>
+            <label>接受咗（flip）
+              <input id="dirFlip" placeholder="例：P1a">
+            </label>
+            <label>反對理由
+              <select id="dirObj"><option value="">—</option></select>
+            </label>
+            <label class="rp-check"><input type="checkbox" id="dirMismatch"> 比喻不配合</label>
+          </div>
+          <datalist id="qlist"></datalist>
+        </details>
+      </div>
+
+      <form id="composer" class="rp-composer">
+        <textarea id="input" rows="1" placeholder="用廣東話輸入你嘅說話…（Enter 送出，Shift+Enter 換行）" autocomplete="off"></textarea>
+        <button type="button" id="hintBtn" class="outline" title="一次性提示"><i class="fa-regular fa-lightbulb"></i> 提示</button>
+        <button type="submit" id="send"><i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </section>
+
+    <!-- ============ SIDE PANEL ============ -->
+    <aside id="side" class="rp-side" aria-label="內部狀態">
+      <article class="rp-card">
+        <details open>
+          <summary><i class="fa-solid fa-route"></i> 旅程</summary>
+        <ol id="journey" class="rp-journey"></ol>
+      </details>
+      </article>
+
+      <article class="rp-card">
+        <details open>
+          <summary><i class="fa-solid fa-brain"></i> 聽眾信念 <small>internal state</small></summary>
+        <div id="beliefs"></div>
+      </details>
+      </article>
+
+      <article class="rp-card" id="focusCard">
+        <details open>
+          <summary><i class="fa-solid fa-bullseye"></i> 目前焦點</summary>
+        <div id="focus"></div>
+      </details>
+      </article>
+
+      <article class="rp-card rp-coach" id="coachCard" hidden>
+        <details open>
+          <summary><i class="fa-regular fa-lightbulb"></i> 教練提示</summary>
+        <p id="coachHead" class="rp-muted"></p>
+        <div id="coachOpts"></div>
+      </details>
+      </article>
+
+      <article class="rp-card">
+        <details>
+          <summary><i class="fa-solid fa-terminal"></i> 原始進度 <small>progress block</small></summary>
+          <pre id="raw"></pre>
+        </details>
+      </article>
+    </aside>
+  </main>
+
+  <script src="./roleplay.js"></script>
+</body>
+
+</html>
