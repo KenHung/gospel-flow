@@ -4,10 +4,10 @@
     "P1a": { "label": "自己有罪",     "short": "罪",           "stage": 1, "qs": ["Q2", "Q3", "Q4", "Q5", "Q6"] },
     "P1b": { "label": "神公義必罰",   "short": "公義",         "stage": 1, "qs": ["Q7"] },
     "P1c": { "label": "罰係永刑",     "short": "永刑",         "stage": 1, "qs": ["Q8"] },
-    "P1d": { "label": "靠己不能消罪", "short": "不能自救",     "stage": 1, "qs": ["Q9"] },
-    "P2a": { "label": "耶穌承擔 100%", "short": "耶穌承擔100%", "stage": 2, "qs": ["Q10", "Q11", "Q12", "Q14"] },
-    "P2b": { "label": "禮物憑信接受", "short": "免費禮物",     "stage": 2, "qs": ["Q13", "Q15"] },
-    "P2c": { "label": "單單依靠耶穌", "short": "單靠耶穌",     "stage": 2, "qs": ["Q16", "Q16a"] }
+    "P1d": { "label": "不能自救",     "short": "不能自救",     "stage": 1, "qs": ["Q9"] },
+    "P2a": { "label": "耶穌代罪 100%", "short": "耶穌代罪",     "stage": 2, "qs": ["Q10", "Q11", "Q12", "Q13", "Q14"] },
+    "P2b": { "label": "恩典憑信接受",  "short": "憑信接受",     "stage": 2, "qs": ["Q15"] },
+    "P2c": { "label": "今日就開始信",  "short": "今日信靠",     "stage": 2, "qs": ["Q16", "Q16a"] }
   },
   "conclusions": {
     "T1":  { "label": "應下地獄、無法自救", "stage": 1, "qs": ["Q6", "Q7", "Q8", "Q9"] },
