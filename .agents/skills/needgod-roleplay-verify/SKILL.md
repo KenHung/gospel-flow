@@ -30,10 +30,7 @@ Tests in `tests/test_sim_state.py` each drive one `init`/`turn` unit of work aga
 
 ### 2. Launch a Roleplay Subagent
 
-Invoke a subagent with `TypeName: "self"` and the requested `Model` (`flash_lite`, `flash`, `pro`, or `inherit`; default to `flash_lite` if the user wants a stress test or `flash` for standard verification).
-
-Use this prompt:
-> You are acting as a live NeedGod evangelism roleplay simulator for a user (me) who will chat with you turn by turn via `send_message`. First, read `/home/ken/gospel-flow/.agents/skills/needgod-roleplay-sim/SKILL.md` and `/home/ken/gospel-flow/.agents/skills/needgod-roleplay-sim/references/questions.md`. Follow every instruction strictly, including running `scripts/sim_state.py` on init and on every turn, and copying `PROGRESS_BLOCK` and `COACHING_BLOCK` verbatim. Start now with the default setup (no persona specified) and send your opening turn.
+Invoke the `needgod-roleplay-sim` subagent directly (`TypeName: "needgod-roleplay-sim"`). Leave `Model` unset (or `"inherit"` only if explicitly requested) unless the user asks to test a specific model (`flash_lite`, `flash`, `pro`, `inherit`). Do **not** inject custom simulator instructions in the prompt—the agent already loads `needgod-roleplay-sim/SKILL.md`; just send a minimal user message to start the default roleplay (e.g., `開始角色扮演`).
 
 ### 3. Execute the Canonical Test Matrix
 
