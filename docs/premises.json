@@ -5,15 +5,15 @@
     "P1b": { "label": "神公義必罰",   "short": "公義",         "stage": 1, "qs": ["Q7"] },
     "P1c": { "label": "罰係永刑",     "short": "永刑",         "stage": 1, "qs": ["Q8"] },
     "P1d": { "label": "不能自救",     "short": "不能自救",     "stage": 1, "qs": ["Q9"] },
-    "P2a": { "label": "耶穌代罪 100%", "short": "耶穌代罪",     "stage": 2, "qs": ["Q10", "Q11", "Q12", "Q13", "Q14"] },
-    "P2b": { "label": "恩典憑信接受",  "short": "憑信接受",     "stage": 2, "qs": ["Q15"] },
-    "P2c": { "label": "今日就開始信",  "short": "今日信靠",     "stage": 2, "qs": ["Q16", "Q16a"] }
+    "P2a": { "label": "耶穌代罪",     "short": "耶穌代罪",     "stage": 2, "qs": ["Q10", "Q11", "Q12", "Q13", "Q14"] },
+    "P2b": { "label": "恩典憑信接受",  "short": "憑信接受",     "stage": 2, "qs": ["Q13", "Q14", "Q15"] },
+    "P2c": { "label": "今日信靠",      "short": "今日信靠",     "stage": 2, "qs": ["Q16", "Q16a"] }
   },
   "conclusions": {
-    "T1":  { "label": "應下地獄、無法自救", "stage": 1, "qs": ["Q6", "Q7", "Q8", "Q9"] },
-    "T2a": { "label": "只有信耶穌上天堂",   "stage": 2, "qs": ["Q13", "Q15"] },
-    "T2b": { "label": "100% 得救把握",      "stage": 2, "qs": ["Q14", "Q16"] },
-    "T3":  { "label": "行善出於感恩",       "stage": 4, "qs": ["Q24"] }
+    "T1":  { "label": "應下地獄、無法自救", "stage": 1, "from": ["P1a", "P1b", "P1c", "P1d"] },
+    "T2a": { "label": "只靠信耶穌上天堂",   "stage": 2, "from": ["P2a", "P2b"] },
+    "T2b": { "label": "100% 得救把握",      "stage": 2, "from": ["P2a", "P2b", "P2c"] },
+    "T3":  { "label": "行善出於感恩",       "stage": 4 }
   },
   "diagram": {
     "P0":      { "rebut": "items" },
@@ -34,7 +34,7 @@
     "RETRY":   { "phase": 2, "qs": ["Q10", "Q11", "Q13", "Q14"], "rebut": "card" },
     "VERIFY":  { "phase": 3, "qs": ["Q17", "Q18", "Q19", "Q20", "Q21", "Q22", "Q23"], "rebut": false },
     "GATE3":   { "phase": 3, "qs": ["Q17", "Q19", "Q23"], "rebut": "card" },
-    "T3":      { "rebut": false },
+    "T3":      { "qs": ["Q24"], "rebut": false },
     "HABITS":  { "phase": 4, "qs": ["Q25", "Q26", "Q27", "Q28", "Q29"], "rebut": false },
     "CLARIFY": { "phase": 4, "qs": ["Q30", "Q31"], "rebut": false },
     "MISSION": { "phase": 4, "qs": ["Q32", "Q33"], "rebut": false },

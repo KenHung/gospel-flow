@@ -15,19 +15,54 @@
         return out;
     }
 
+    function resolveQs(id, defs, seen) {
+        seen = seen || {};
+        if (seen[id]) return [];
+        seen[id] = true;
+        var def = defs[id] || {};
+        if (def.qs) return def.qs.slice();
+        var out = [];
+        (def.from || []).forEach(function (ref) {
+            out = out.concat(resolveQs(ref, defs, seen));
+        });
+        return out;
+    }
+
     function buildNodeMap(data) {
         var defs = Object.assign({}, data.premises, data.conclusions);
         var map = {};
         Object.keys(data.diagram || {}).forEach(function (id) {
             var entry = data.diagram[id];
             var base = defs[id] || {};
+            var rawQs = entry.qs !== undefined ? entry.qs : resolveQs(id, defs);
             map[id] = {
                 phase: entry.phase !== undefined ? entry.phase : base.stage,
-                qs: toQNums(entry.qs !== undefined ? entry.qs : base.qs),
+                qs: toQNums(rawQs),
                 rebut: entry.rebut || false
             };
         });
         return map;
+    }
+
+    function syncDiagramLabels(data) {
+        var premises = data.premises || {};
+        var conclusions = data.conclusions || {};
+        nodes.forEach(function (node) {
+            var id = node.dataset.node;
+            if (premises[id]) {
+                var textEl = node.querySelector('text');
+                var tspan = textEl && textEl.querySelector('tspan');
+                if (textEl && tspan) {
+                    while (tspan.nextSibling) textEl.removeChild(tspan.nextSibling);
+                    textEl.appendChild(document.createTextNode(premises[id].label));
+                }
+            } else if (conclusions[id]) {
+                var texts = node.querySelectorAll('text');
+                if (texts.length >= 2) {
+                    texts[1].textContent = conclusions[id].label;
+                }
+            }
+        });
     }
 
     function clearSpotlights() {
@@ -122,6 +157,7 @@
         })
         .then(function (data) {
             NODE_MAP = buildNodeMap(data);
+            syncDiagramLabels(data);
             selectNode('P0', false);
         })
         .catch(function (err) {

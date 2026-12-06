@@ -155,7 +155,7 @@ def dynamic_hint(static_coaching: str | None) -> dict:
     cat = sim("catalog")
     snap = snapshot()
     f = snap["focus"]
-    qs = {k: v for k, v in cat["questions"].items() if f and f"|{f}]" in v}
+    qs = {k: v for k, v in cat["questions"].items() if f and f in v.split("]", 1)[0].split("|")[-1].split(",")}
     obj = snap.get("objection")
     convo = "\n".join(("傳道者: " if h["who"] == "user" else "聽眾: ") + h["text"] for h in HISTORY) or "(未開始)"
     sys_prompt = f"""You are a NeedGod evangelism coach. Look at the conversation and suggest what the evangelist (傳道者) could say NEXT, in natural Cantonese.
