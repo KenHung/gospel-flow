@@ -108,7 +108,9 @@ PERSONA_SCHEMA = {"type": "object", "properties": {
     "tone": {"type": "string"}, "difficulty": {"type": "string"},
     "objections": {"type": "array", "items": {"type": "string"}}, "notes": {"type": "string"}},
     "required": ["label", "premises"]}
-VALID_PREMS = ["P0", "P1a", "P1b", "P1c", "P1d", "P2a", "P2b", "P2c"]
+PREMISES_DATA = json.loads((ROOT / "docs/premises.json").read_text(encoding="utf-8"))
+VALID_PREMS = list(PREMISES_DATA["premises"])
+PREM_DESC = ", ".join(f"{k} {v['label']}" for k, v in PREMISES_DATA["premises"].items())
 
 
 def build_persona(text: str, difficulty: str) -> dict:
@@ -120,7 +122,7 @@ def build_persona(text: str, difficulty: str) -> dict:
     sys_prompt = f"""Convert the user's free-text description of a listener into a persona card for a NeedGod evangelism roleplay.
 label: short Cantonese name + one-line description, e.g. "阿玲（佛教徒，語氣溫和）".
 premises: premises the person ALREADY genuinely holds, chosen honestly from {VALID_PREMS}
-(P0 創造主存在, P1a 自己有罪, P1b 神公義必罰, P1c 罰係永刑, P1d 靠己不能消罪, P2a 耶穌承擔100%, P2b 禮物憑信接受, P2c 單單依靠耶穌). Be conservative; a non-believer has [] and an atheist excludes P0.
+({PREM_DESC}). Be conservative; a non-believer has [] and an atheist excludes P0.
 tone: short Cantonese tone description. difficulty: easy|normal|hard (requested: {difficulty}).
 objections: up to 3 likely objection IDs from {json.dumps(list(cat['objections']), ensure_ascii=False)}.
 notes: any extra requirements from the user, verbatim-ish (speech style, background, behaviours, length...). Return JSON only."""

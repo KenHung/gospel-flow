@@ -255,3 +255,12 @@ def test_conclusions_derive_from_premises():
 def test_catalog_lists_questions_and_objections():
     out = ss.cmd_catalog(None)
     assert {"Q1", "Q34"} <= set(out["questions"]) and out["objections"]
+
+
+def test_premises_json_symlink_and_questions_sync():
+    assert ss.PREMISES_JSON_PATH.exists()
+    questions, _ = ss.parse_questions_md()
+    for section in ("premises", "conclusions", "diagram"):
+        for node_id, entry in ss.PREMISES_DATA[section].items():
+            for qid in entry.get("qs", []):
+                assert qid in questions, f"{section}.{node_id} references unknown question {qid}"

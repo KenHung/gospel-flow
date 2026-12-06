@@ -930,13 +930,32 @@ article>.question-row:last-child {
 }
 
 /* Spotlight highlight when clicking a specific diagram block */
-.question-row.is-spotlight {
-    background: color-mix(in srgb, var(--current-phase) 12%, transparent);
+.phase-section.has-q-spotlight .question-row:not(.is-spotlight),
+.phase-section.has-rebut-spotlight .rebuttal-item:not(.is-spotlight) {
+    opacity: 0.42;
+    transition: opacity 0.2s ease;
+}
+
+.phase-section.has-q-spotlight .key-card:not(:has(.is-spotlight)) {
+    background-color: var(--pico-card-background-color);
+    border-color: var(--pico-muted-border-color);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.question-row.is-spotlight,
+.rebuttal-item.is-spotlight {
+    background: color-mix(in srgb, var(--current-phase) 14%, transparent);
+    border-left: 4px solid var(--current-phase);
     border-radius: 10px;
     padding: 0.55rem 0.7rem;
     margin-inline: -0.7rem;
     outline: 2px solid color-mix(in srgb, var(--current-phase) 55%, transparent);
-    transition: background 0.2s ease, outline 0.2s ease;
+    transition: background 0.2s ease, outline 0.2s ease, opacity 0.2s ease;
+}
+
+.key-card:has(.question-row.is-spotlight) {
+    background-color: var(--pico-card-background-color);
+    border-color: var(--pico-muted-border-color);
 }
 
 .rebuttal-card.is-spotlight {

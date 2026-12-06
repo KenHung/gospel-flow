@@ -1,0 +1,43 @@
+{
+  "premises": {
+    "P0":  { "label": "創造主存在",   "short": "創造主",       "stage": 0, "qs": ["Q1", "Q1a"] },
+    "P1a": { "label": "自己有罪",     "short": "罪",           "stage": 1, "qs": ["Q2", "Q3", "Q4", "Q5", "Q6"] },
+    "P1b": { "label": "神公義必罰",   "short": "公義",         "stage": 1, "qs": ["Q7"] },
+    "P1c": { "label": "罰係永刑",     "short": "永刑",         "stage": 1, "qs": ["Q8"] },
+    "P1d": { "label": "靠己不能消罪", "short": "不能自救",     "stage": 1, "qs": ["Q9"] },
+    "P2a": { "label": "耶穌承擔 100%", "short": "耶穌承擔100%", "stage": 2, "qs": ["Q10", "Q11", "Q12", "Q14"] },
+    "P2b": { "label": "禮物憑信接受", "short": "免費禮物",     "stage": 2, "qs": ["Q13", "Q15"] },
+    "P2c": { "label": "單單依靠耶穌", "short": "單靠耶穌",     "stage": 2, "qs": ["Q16", "Q16a"] }
+  },
+  "conclusions": {
+    "T1":  { "label": "應下地獄、無法自救", "stage": 1, "qs": ["Q6", "Q7", "Q8", "Q9"] },
+    "T2a": { "label": "只有信耶穌上天堂",   "stage": 2, "qs": ["Q13", "Q15"] },
+    "T2b": { "label": "100% 得救把握",      "stage": 2, "qs": ["Q14", "Q16"] },
+    "T3":  { "label": "行善出於感恩",       "stage": 4, "qs": ["Q24"] }
+  },
+  "diagram": {
+    "P0":      { "rebut": "items" },
+    "ROUTE":   { "phase": 0, "qs": ["Q1"], "rebut": false },
+    "EXIT":    { "phase": 0, "qs": [], "rebut": "items" },
+    "SKIP":    { "phase": 3, "qs": ["Q17", "Q18", "Q19", "Q21"], "rebut": "card" },
+    "P1a":     { "rebut": "items" },
+    "P1b":     { "rebut": "items" },
+    "P1c":     { "rebut": "items" },
+    "P1d":     { "rebut": "items" },
+    "T1":      { "rebut": false },
+    "DETOUR1": { "phase": 1, "qs": [], "rebut": "card" },
+    "P2a":     { "rebut": "items" },
+    "P2b":     { "rebut": "items" },
+    "T2a":     { "rebut": "items" },
+    "P2c":     { "rebut": false },
+    "T2b":     { "rebut": "items" },
+    "RETRY":   { "phase": 2, "qs": ["Q10", "Q11", "Q13", "Q14"], "rebut": "card" },
+    "VERIFY":  { "phase": 3, "qs": ["Q17", "Q18", "Q19", "Q20", "Q21", "Q22", "Q23"], "rebut": false },
+    "GATE3":   { "phase": 3, "qs": ["Q17", "Q19", "Q23"], "rebut": "card" },
+    "T3":      { "rebut": false },
+    "HABITS":  { "phase": 4, "qs": ["Q25", "Q26", "Q27", "Q28", "Q29"], "rebut": false },
+    "CLARIFY": { "phase": 4, "qs": ["Q30", "Q31"], "rebut": false },
+    "MISSION": { "phase": 4, "qs": ["Q32", "Q33"], "rebut": false },
+    "Q34":     { "phase": 4, "qs": ["Q34"], "rebut": false }
+  }
+}

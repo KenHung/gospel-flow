@@ -43,13 +43,13 @@ Run a dynamic, one-question-at-a-time NeedGod evangelism roleplay in natural Can
 
 Track these orthogonal premises internally and compute the conclusions dynamically from them. Never mark a conclusion as established if its underlying premises are still false. Load `references/questions.md` at the start of a simulation and treat it as the **strict source of truth** for all coaching prompts and suggested questions.
 
-* **Stage 0 (Opening)**: `P0` 創造主存在 (Q1, Q1a, Q1b)
+* **Stage 0 (Opening)**: `P0` 創造主存在 (Q1, Q1a), plus stance routing via Q1b (`立場分流`)
 * **Stage 1 (Law)**: `P1a` 自己有罪 (Q2-Q6), `P1b` 神公義必罰 (Q7), `P1c` 罰係永刑 (Q8), `P1d` 靠己不能消罪 (Q9)
 * **Stage 1 Conclusion**: `T1` 應下地獄、無法自救 (`P1a ∧ P1b ∧ P1c ∧ P1d`)
 * **Stage 2 (Gospel)**: `P2a` 耶穌承擔 100% (Q10-Q12, Q14), `P2b` 禮物須憑信接受 (Q13, Q15), `P2c` 個人回應: 單單依靠耶穌 (Q16)
 * **Stage 2 Conclusions**: `T2a` 只有信耶穌才能上天堂 (`T1 ∧ P2a ∧ P2b`); `T2b` 我有 100% 得救把握 (`T2a ∧ P2a ∧ P2c`)
-* **Stage 3 (Testing)**: No new premises. Verify `T2a`, `T2b`, and `P2c` via Q17 (third-person "因為耶穌" with no works mixed in), Q18-Q19 (100% assurance), and Q20-Q23 (Friend A works-only, Friend B 50%+50% faith+works, before vs now). Only mark `🎯測驗 ✅通過檢驗` after **both** third-person focus (Q17, works-free) **and** 100% assurance (Q19 = 100%) are verified.
-* **Stage 4 (Discipleship)**: `T3` 行善出於感恩 (Q24, Q30-Q31), plus Bible reading (Q25-Q28), sound church (Q29), sharing with family/friends (Q32-Q33), and Q34 final check
+* **Stage 3 (Testing)**: No new premises. Verify `T2a`, `T2b`, and `P2c` via Q17 (third-person "因為耶穌" with no works mixed in), Q18 (good works check, `T2a`), Q19 (100% assurance, `T2b`), and Q20-Q23 (Friend A works-only, Friend B 50%+50% faith+works, before vs now). Only mark `🎯測驗 ✅通過檢驗` after **both** third-person focus (Q17, works-free) **and** 100% assurance (Q19 = 100%) are verified.
+* **Stage 4 (Discipleship)**: `T3` 行善出於感恩 (Q24), plus Bible reading (Q25-Q28), sound church (Q29), clarifying asking forgiveness/baptism are not prerequisites for heaven (Q30-Q31, re-confirming `T2a`), sharing with family/friends (Q32-Q33), and Q34 final check
 
 ## Locked Progress Template
 

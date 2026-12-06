@@ -13,7 +13,7 @@
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="./common.css?v=20260925f">
-  <link rel="stylesheet" href="./style.css?v=20261201a">
+  <link rel="stylesheet" href="./style.css?v=20261206b">
 </head>
 
 <body>
@@ -221,7 +221,7 @@
             </g>
           </g>
 
-          <path class="edge-p1" d="M 454 459 L 488 459 L 488 266 L 520 266" fill="none" stroke-width="2.4"
+          <path class="edge-p1" d="M 454 459 L 488 459 L 488 266 L 619 266" fill="none" stroke-width="2.4"
             marker-end="url(#arr-p1)" />
 
           <!-- STAGE 2: II. 福音 -->
@@ -256,6 +256,8 @@
                 fill="#ffffff">只有信耶穌才能上天堂</text>
             </g>
 
+            <line class="edge-p2" x1="635" y1="356" x2="635" y2="370" stroke-width="2" />
+
             <g class="block-node" data-node="P2c">
               <rect class="node-bg node-premise-2" x="526" y="370" width="218" height="44" rx="9" stroke-width="1.8" />
               <text class="ink-main" x="635" y="397" text-anchor="middle" font-size="14" font-weight="800">
@@ -283,8 +285,8 @@
 
             <g class="block-node" data-node="VERIFY">
               <rect class="node-bg node-premise-3" x="816" y="218" width="178" height="72" rx="10" stroke-width="2" />
-              <text class="ink-p3-strong" x="905" y="249" text-anchor="middle" font-size="14.5" font-weight="900">檢驗
-                T2a・P2c</text>
+              <text class="ink-p3-strong" x="905" y="249" text-anchor="middle" font-size="13.5" font-weight="900">檢驗
+                T2a・T2b・P2c</text>
               <text class="ink-p3" x="905" y="272" text-anchor="middle" font-size="12" font-weight="700">Q17–Q23</text>
             </g>
 
@@ -306,23 +308,29 @@
             <text x="1155" y="102" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">IV. 栽培</text>
 
             <g class="block-node" data-node="T3">
-              <rect class="node-bg node-solid-4" x="1066" y="148" width="178" height="58" rx="10" stroke-width="2" />
-              <text x="1155" y="172" text-anchor="middle" font-size="11.5" font-weight="800" fill="#dcfce7">結論 T3</text>
-              <text x="1155" y="194" text-anchor="middle" font-size="14.5" font-weight="900"
+              <rect class="node-bg node-solid-4" x="1066" y="136" width="178" height="54" rx="10" stroke-width="2" />
+              <text x="1155" y="158" text-anchor="middle" font-size="11.5" font-weight="800" fill="#dcfce7">結論 T3</text>
+              <text x="1155" y="180" text-anchor="middle" font-size="14.5" font-weight="900"
                 fill="#ffffff">行善出於感恩</text>
             </g>
 
-            <line class="edge-p4" x1="1155" y1="206" x2="1155" y2="234" stroke-width="2" marker-end="url(#arr-p4)" />
+            <line class="edge-p4" x1="1155" y1="190" x2="1155" y2="208" stroke-width="2" marker-end="url(#arr-p4)" />
 
             <g class="block-node" data-node="HABITS">
-              <rect class="node-bg node-premise-4" x="1066" y="240" width="178" height="52" rx="9" stroke-width="1.7" />
-              <text class="ink-p4-strong" x="1155" y="271" text-anchor="middle" font-size="14"
+              <rect class="node-bg node-premise-4" x="1066" y="214" width="178" height="46" rx="9" stroke-width="1.7" />
+              <text class="ink-p4-strong" x="1155" y="242" text-anchor="middle" font-size="14"
                 font-weight="800">讀經・教會</text>
             </g>
 
+            <g class="block-node" data-node="CLARIFY">
+              <rect class="node-bg node-premise-4" x="1066" y="272" width="178" height="46" rx="9" stroke-width="1.7" />
+              <text class="ink-p4-strong" x="1155" y="300" text-anchor="middle" font-size="13.5"
+                font-weight="800">釐清求赦免・受洗</text>
+            </g>
+
             <g class="block-node" data-node="MISSION">
-              <rect class="node-bg node-premise-4" x="1066" y="310" width="178" height="52" rx="9" stroke-width="1.7" />
-              <text class="ink-p4-strong" x="1155" y="341" text-anchor="middle" font-size="14"
+              <rect class="node-bg node-premise-4" x="1066" y="330" width="178" height="46" rx="9" stroke-width="1.7" />
+              <text class="ink-p4-strong" x="1155" y="358" text-anchor="middle" font-size="14"
                 font-weight="800">傳福音使命</text>
             </g>
 
@@ -396,7 +404,7 @@
             <header><i class="fa-solid fa-reply-all"></i> 常見反應與應對</header>
 
             <div class="rebuttal-list">
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P0">
                 <div class="rebuttal-title">唔知 / 無諗 / 無神論</div>
                 <ul>
                   <li><small>層樓唔會自己起自己，一定有人起；宇宙亦然，必有創造者</small></li>
@@ -404,16 +412,16 @@
                   <li><small>你為何而活？又如何確信這個理由是值得的？</small></li>
                 </ul>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P0">
                 <div class="rebuttal-title">宇宙係大爆炸出來</div>
                 <p><small>大爆炸只是描述了宇宙誕生的物理機制，就像我們搞懂了引擎的運作原理，並不能以此證明製造引擎的工程師不存在</small></p>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P0">
                 <div class="rebuttal-title">創造者唔係神</div>
                 <p><small>宇宙若不是永恆，就是被永恆的事物所創造，而且創造者必存在於宇宙之外；必須是非物質、永存；創造者也必須具有創造宇宙的能力和智慧</small></p>
               </div>
               <p><small><ins>※ 聖經說人知道有神，所以回應不旨在證明有神，更重要是切入福音。</ins></small></p>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="EXIT">
                 <div class="rebuttal-title" style="color: var(--pico-del-color);">異端/不可理喻</div>
                 <p><small>盡快轉人，不建議浪費時間。</small></p>
               </div>
@@ -494,24 +502,24 @@
           <article class="rebuttal-card p1">
             <header><i class="fa-solid fa-reply-all"></i> 常見反應與應對</header>
             <div class="rebuttal-list">
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P1d">
                 <div class="rebuttal-title">我有做好事 / 努力補救</div>
                 <p><small>犯法被捉，同法官講「我有做好事/會補救」，求佢原諒。佢可唔可以就咁放你走？</small></p>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P1a">
                 <div class="rebuttal-title">人人都係咁犯罪</div>
                 <p><small>衝紅燈被捉，同警察講「人人都係咁做」，佢可唔可以就咁放你走？</small></p>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P1a">
                 <div class="rebuttal-title">我唔覺得自己有錯</div>
                 <p><small>在別人屋企需遵循規則，否則得罪人；創造宇宙的神也有權設定規則，不遵守就是得罪神。</small></p>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P1c">
                 <div class="rebuttal-title">我罪不致死，神唔會罰咁重</div>
                 <p><small>你覺得天堂有冇罪？仲會唔會被人呃？仲有冇人講大話？（因為講大話嘅人去唔到天堂）<br><ins>※ 若對方信聖經，可用啟示錄 21:8</ins></small>
                 </p>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P1b">
                 <div class="rebuttal-title">神會饒恕所有人</div>
                 <ul>
                   <li><small>如果有個法官，佢話會饒恕所有人，好唔好？</small></li>
@@ -604,24 +612,24 @@
             <header><i class="fa-solid fa-reply-all"></i> 常見反應與應對</header>
 
             <div class="rebuttal-list">
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P2b T2a">
                 <div class="rebuttal-title">認為做好人可以免下地獄</div>
                 <p><small><mark
                       style="background-color: color-mix(in srgb, var(--phase-1-color) 20%, transparent); color: var(--phase-1-color);">重溫【I.
                       律法】階段的答案，重新解釋為何善行不能抵消罪。</mark></small></p>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P2b">
                 <div class="rebuttal-title">不明白恩典</div>
                 <p><small>如果你同我買外賣得到$20，這叫報酬，不是恩典；神的救恩係白白的，不需我們做事賺取。</small></p>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P2a">
                 <div class="rebuttal-title">「我犯罪應該要我死，唔係神死；咁樣唔公平」</div>
                 <ul>
                   <li><small>亂過馬路被車撞傷奄奄一息，你會因為自己罪有應得，就拒絕救護車嗎？</small></li>
                   <li><small>如果你病重，好朋友變賣一切給你買藥；你會把藥扔掉，自己承擔嗎？</small></li>
                 </ul>
               </div>
-              <div class="rebuttal-item">
+              <div class="rebuttal-item" data-nodes="P2a T2b">
                 <div class="rebuttal-title">今日信，聽日犯5件罪，話會落地獄</div>
                 <ol class="rebuttal-steps">
                   <li><small>問：「啱啱講係咩令你可以入天堂？」<em>(預期答案：耶穌)</em></small></li>

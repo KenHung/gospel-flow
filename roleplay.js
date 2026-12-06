@@ -5,19 +5,7 @@
   applyTheme();
   if (darkMq) darkMq.addEventListener("change", applyTheme);
 
-  const PREMS = {
-    P0: "創造主存在", P1a: "自己有罪", P1b: "神公義必罰", P1c: "罰係永刑", P1d: "靠己不能消罪",
-    P2a: "耶穌承擔 100%", P2b: "禮物憑信接受", P2c: "單單依靠耶穌",
-  };
-  const CONCL = {
-    T1: "應下地獄、無法自救", T2a: "只有信耶穌上天堂", T2b: "100% 得救把握", T3: "行善出於感恩",
-  };
-  const GROUPS = [
-    ["🌍 創造主", ["P0"], []],
-    ["⚖️ 律法", ["P1a", "P1b", "P1c", "P1d"], ["T1"]],
-    ["✝️ 福音", ["P2a", "P2b", "P2c"], ["T2a", "T2b"]],
-    ["🌱 栽培", [], ["T3"]],
-  ];
+  let PREMS = {}, CONCL = {}, LAW_IDS = [], GOSPEL_IDS = [], GROUPS = [];
   const STAGES = [
     { n: "開場", k: "open" }, { n: "律法", k: "law" }, { n: "福音", k: "gospel" },
     { n: "測驗", k: "test" }, { n: "栽培", k: "disciple" },
@@ -59,7 +47,7 @@
   function renderJourney(s) {
     const cur = stageOf(s), p = s.premises, c = s.conclusions;
     const done = [p.P0, c.T1, c.T2b, s.testing === "passed", c.T3];
-    const skip = [false, skipped(s, ["P1a", "P1b", "P1c", "P1d"]), skipped(s, ["P2a", "P2b", "P2c"]), false, false];
+    const skip = [false, skipped(s, LAW_IDS), skipped(s, GOSPEL_IDS), false, false];
     $("journey").innerHTML = STAGES.map((st, i) => {
       const cls = [done[i] ? "done" : "", skip[i] ? "skip" : "", i === cur ? "now" : ""].join(" ");
       const ico = skip[i] ? "⏭" : done[i] ? '<i class="fa-solid fa-check"></i>' : i;
@@ -184,6 +172,18 @@
   }
 
   async function boot() {
+    const pdata = await api("./docs/premises.json");
+    PREMS = Object.fromEntries(Object.entries(pdata.premises).map(([k, v]) => [k, v.label]));
+    CONCL = Object.fromEntries(Object.entries(pdata.conclusions).map(([k, v]) => [k, v.label]));
+    const byStage = (obj, st) => Object.keys(obj).filter((k) => obj[k].stage === st);
+    LAW_IDS = byStage(pdata.premises, 1);
+    GOSPEL_IDS = byStage(pdata.premises, 2);
+    GROUPS = [
+      ["🌍 創造主", byStage(pdata.premises, 0), []],
+      ["⚖️ 律法", LAW_IDS, byStage(pdata.conclusions, 1)],
+      ["✝️ 福音", GOSPEL_IDS, byStage(pdata.conclusions, 2)],
+      ["🌱 栽培", [], byStage(pdata.conclusions, 4)],
+    ];
     cfg = await api("/api/config");
     $("modeBadge").textContent = cfg.llm ? "AI 聽眾 · " + cfg.model : "導演模式";
     $("director").hidden = !!cfg.llm;
