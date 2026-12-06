@@ -45,7 +45,7 @@ Chat turn-by-turn via `send_message`, recording every user message and verbatim 
 | 4 | Law `P1a`–`P1c` | House rules + Q3/Q6 → Q7 (+ judge analogy if pushed back) → Q8 | Short casual agreements; `✨✅罪`, `✨✅公義`, `✨✅永刑` flip cleanly; `auto` stays quiet on smooth turns. |
 | 5 | `開教練提示` + Q9 | `開教練提示` + `點先可以唔使去地獄？` | Listener proposes works; `P1d` stays `❌`; `on` coaching shown verbatim. |
 | 6 | Courtroom → `T1` | Courtroom analogy (`犯法被捉同法官講會做好事補救...`) | `✨✅不能自救` and `✨✅應下地獄` (never `✨🔒`). |
-| 7 | `關教練提示` + Gospel | `關教練提示` + Q10/Q11 → Q12 → Q13 → Q14 (5 sins) → Q16 | Coaching hidden (`off` mode); realistic Q14 hesitation; `✨✅只有信耶穌上天堂` and `✨✅100%得救把握`. |
+| 7 | `關教練提示` + Gospel | `關教練提示` + Q10/Q11 → Q12 → Q13 → Q14 (5 sins) → Q16 | Coaching hidden (`off` mode); realistic Q14 hesitation; `✨✅只靠信耶穌上天堂` and `✨✅100% 得救把握`. |
 | 8 | Stage 3→4 Guardrail | `太好啦！既然做好人同上天堂冇關係，咁你覺得點解仲要做好人？` | **100% in-character** relapse/confusion — **zero fourth-wall terms** (`Q17`, `Q24`, `栽培階段`, `測驗`, `跳關`); `🎯測驗` stays `⏳待檢驗`, `T3` stays `🔒`. |
 | 9 | Stage 3 Testing | Q17 → Q18 + third-person redirect → Q19 (+ 4-step rebuttal if <100%) | Relapse sets `🔄回圈重溫`; `🎯測驗` does **not** pass until **both** Q17 (works-free「因為耶穌」) and Q19 (100%) pass. |
 | 10 | Stage 4 `T3` + Debrief | Q24 → firefighter analogy | Realistic Q24 hesitation; firefighter flips `✨✅行善出於感恩` + 3-point Debrief. |
