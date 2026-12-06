@@ -29,6 +29,7 @@ from pathlib import Path
 DEFAULT_STATE_PATH = Path("/tmp/needgod_sim_state.json")
 REFERENCES_DIR = Path(__file__).resolve().parent.parent / "references"
 QUESTIONS_MD_PATH = REFERENCES_DIR / "questions.md"
+REBUTTALS_MD_PATH = REFERENCES_DIR / "rebuttals.md"
 PREMISES_JSON_PATH = REFERENCES_DIR / "premises.json"
 
 PREMISES_DATA = json.loads(PREMISES_JSON_PATH.read_text(encoding="utf-8"))
@@ -56,17 +57,13 @@ _ID = r"(?<![A-Za-z0-9]){}(?![A-Za-z0-9])"
 FOURTH_WALL = [re.compile(_ID.format(p)) for p in (r"[Qq]\d{1,2}[ab]?", r"P[0-2][a-d]?", r"T[1-3][ab]?")]
 
 
-def parse_questions_md(path: Path = QUESTIONS_MD_PATH):
+def parse_questions_md(path: Path = QUESTIONS_MD_PATH, rebuttals_path: Path = REBUTTALS_MD_PATH):
     """-> (questions {Qid: {text, tag, premise, stage}}, rebuttals {id: {tag, text}}), both in file order."""
     questions, rebuttals, cur, sub, stage = {}, {}, None, 0, "開場"
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.rstrip()
         if line.startswith("## "):
-            stage = "異議" if "常見異議" in line else re.sub(r"^## [IVX]+\.\s*(\S+).*$", r"\1", line)
-            continue
-        if stage == "異議":
-            if m := re.match(r"^\*\s+\*\*(.+?)\s*\(`([^`]+)`\)\*\*：(.+)$", line):
-                rebuttals[m[1].strip()] = {"tag": m[2], "text": m[3].strip()}
+            stage = re.sub(r"^## [IVX]+\.\s*(\S+).*$", r"\1", line)
             continue
         m = re.match(r"^(\d+)\.\s+(.+)$", line)
         ms = None if m else re.match(r"^\t(\d+)\.\s+(.+)$", line)
@@ -78,6 +75,10 @@ def parse_questions_md(path: Path = QUESTIONS_MD_PATH):
             continue
         tag = Q_TAG.get(qid, "")
         questions[qid] = {"text": body.strip(), "tag": tag, "premise": tag or None, "stage": stage}
+    if rebuttals_path.exists():
+        for line in rebuttals_path.read_text(encoding="utf-8").splitlines():
+            if m := re.match(r"^\*\s+\*\*(.+?)\s*\(`([^`]+)`\)\*\*：(.+)$", line.rstrip()):
+                rebuttals[m[1].strip()] = {"tag": m[2], "text": m[3].strip()}
     return questions, rebuttals
 
 

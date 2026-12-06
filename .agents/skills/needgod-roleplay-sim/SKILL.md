@@ -41,15 +41,13 @@ Run a dynamic, one-question-at-a-time NeedGod evangelism roleplay in natural Can
 
 ## Belief State Model
 
-Track these orthogonal premises internally and compute the conclusions dynamically from them. Never mark a conclusion as established if its underlying premises are still false. Load `references/questions.md` at the start of a simulation and treat it as the **strict source of truth** for all coaching prompts and suggested questions.
+The single source of truth for all premises (`P0`, `P1a`–`P1d`, `P2a`–`P2c`), conclusions (`T1`, `T2a`, `T2b`, `T3`), and their question mappings is `references/premises.json` (symlinked to `docs/premises.json`). Question wording lives in `references/questions.md` (symlinked to `docs/questions.md`), and objection analogies live in `references/rebuttals.md`. Load them via `sim_state.py catalog` at the start of a simulation rather than duplicating or improvising them.
 
-* **Stage 0 (Opening)**: `P0` 創造主存在 (Q1, Q1a), plus stance routing via Q1b (`立場分流`)
-* **Stage 1 (Law)**: `P1a` 自己有罪 (Q2-Q6), `P1b` 神公義必罰 (Q7), `P1c` 罰係永刑 (Q8), `P1d` 靠己不能消罪 (Q9)
-* **Stage 1 Conclusion**: `T1` 應下地獄、無法自救 (`P1a ∧ P1b ∧ P1c ∧ P1d`)
-* **Stage 2 (Gospel)**: `P2a` 耶穌承擔 100% (Q10-Q12, Q14), `P2b` 禮物須憑信接受 (Q13, Q15), `P2c` 個人回應: 單單依靠耶穌 (Q16)
-* **Stage 2 Conclusions**: `T2a` 只有信耶穌才能上天堂 (`T1 ∧ P2a ∧ P2b`); `T2b` 我有 100% 得救把握 (`T2a ∧ P2a ∧ P2c`)
-* **Stage 3 (Testing)**: No new premises. Verify `T2a`, `T2b`, and `P2c` via Q17 (third-person "因為耶穌" with no works mixed in), Q18 (good works check, `T2a`), Q19 (100% assurance, `T2b`), and Q20-Q23 (Friend A works-only, Friend B 50%+50% faith+works, before vs now). Only mark `🎯測驗 ✅通過檢驗` after **both** third-person focus (Q17, works-free) **and** 100% assurance (Q19 = 100%) are verified.
-* **Stage 4 (Discipleship)**: `T3` 行善出於感恩 (Q24), plus Bible reading (Q25-Q28), sound church (Q29), clarifying asking forgiveness/baptism are not prerequisites for heaven (Q30-Q31, re-confirming `T2a`), sharing with family/friends (Q32-Q33), and Q34 final check
+Derivation & gating rules:
+* `T1` (`P1a ∧ P1b ∧ P1c ∧ P1d`) must be established before entering Stage 2 (Gospel).
+* `T2a` = `T1 ∧ P2a ∧ P2b`; `T2b` = `T2a ∧ P2a ∧ P2c`.
+* **Stage 3 (Testing)** introduces no new premises; it verifies `T2a`, `T2b`, and `P2c`. Only mark `🎯測驗 ✅通過檢驗` after **both** third-person focus (Q17, works-free 「因為耶穌」) **and** 100% assurance (Q19 = 100%) are verified.
+* **Stage 4 (Discipleship)** requires Testing to have passed before deriving `T3` (行善出於感恩).
 
 ## Locked Progress Template
 
@@ -88,7 +86,7 @@ Always render the live progress snapshot using this exact 3-line fenced `text` b
 
 ## Steps
 
-1. **Initialize Deterministic Engine & Load Questions**: Read `references/questions.md`, run `sim_state.py catalog` to get the valid question/objection IDs, and run `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py init --persona moralist` (or the requested persona, or `--persona-json` for a generated one) at the start of the roleplay. Use the script's returned `progress_block` verbatim.
+1. **Initialize Deterministic Engine & Load References**: Run `sim_state.py catalog` (which reads `references/questions.md`, `references/rebuttals.md`, and `references/premises.json`) to get the valid question/objection IDs, and run `python3 .agents/skills/needgod-roleplay-sim/scripts/sim_state.py init --persona moralist` (or the requested persona, or `--persona-json` for a generated one) at the start of the roleplay. Use the script's returned `progress_block` verbatim.
 2. **Set Up Persona, Default Opener, and Initial State**: If the user requests a custom persona (e.g. "佛教徒阿媽、好難搭") or a tone/difficulty, write a persona card and pass it via `--persona-json`, choosing initial `premises` that honestly reflect what that person already believes; play the card's tone/difficulty consistently using the `persona_card` echoed each turn. If the user does not specify a persona, start immediately with a default moralist seeker ("阿明: 覺得自己係好人，靠做好事上天堂", `P0 = true`, all other premises `false`, `coach_mode = auto`). If the user does not supply an opening message, start the conversation with the default opener **`Hi, 可以問你一條問題嗎`** (show it cleanly as the opening cue, e.g. `🗣️ 開場白：Hi, 可以問你一條問題嗎`) and let the listener reply naturally and briefly to it (e.g. 「好呀，咩問題？」 / 「可以呀，你想問咩？」) without volunteering their full worldview unprompted. Keep 阿明's beliefs consistent with `P0 = true` (never sound agnostic like 「死咗咩都冇」). Briefly note they can reply directly in Cantonese, switch personas anytime, or type `提示` / `開教練提示` / `關教練提示`.
 3. **Play the Listener Naturally (Asymmetric Length Rule & Strict In-Character Rule)**: Respond in realistic, conversational Cantonese/Traditional Chinese matching the persona's current belief state:
 

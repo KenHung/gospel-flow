@@ -258,8 +258,11 @@ def test_catalog_lists_questions_and_objections():
 
 
 def test_premises_json_symlink_and_questions_sync():
-    assert ss.PREMISES_JSON_PATH.exists()
-    questions, _ = ss.parse_questions_md()
+    assert ss.PREMISES_JSON_PATH.is_symlink() and ss.PREMISES_JSON_PATH.exists()
+    assert ss.QUESTIONS_MD_PATH.is_symlink() and ss.QUESTIONS_MD_PATH.exists()
+    assert ss.REBUTTALS_MD_PATH.exists()
+    questions, rebuttals = ss.parse_questions_md()
+    assert rebuttals, "rebuttals.md should not be empty"
     for section in ("premises", "conclusions", "diagram"):
         for node_id, entry in ss.PREMISES_DATA[section].items():
             for qid in entry.get("qs", []):
