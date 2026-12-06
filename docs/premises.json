@@ -7,7 +7,7 @@
     "P1d": { "label": "不能自救",     "short": "不能自救",     "stage": 1, "qs": ["Q9"] },
     "P2a": { "label": "耶穌代罪",     "short": "耶穌代罪",     "stage": 2, "qs": ["Q10", "Q11", "Q12", "Q13", "Q14"] },
     "P2b": { "label": "恩典憑信接受",  "short": "憑信接受",     "stage": 2, "qs": ["Q13", "Q14", "Q15"] },
-    "P2c": { "label": "今日信靠",      "short": "今日信靠",     "stage": 2, "qs": ["Q16", "Q16a"] }
+    "P2c": { "label": "從今信靠",      "short": "從今信靠",     "stage": 2, "qs": ["Q16", "Q16a"] }
   },
   "conclusions": {
     "T1":  { "label": "應下地獄、無法自救", "stage": 1, "from": ["P1a", "P1b", "P1c", "P1d"] },
