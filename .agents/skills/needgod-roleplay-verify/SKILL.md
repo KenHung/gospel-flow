@@ -40,10 +40,10 @@ Chat turn-by-turn via `send_message`, recording every user message and verbatim 
 | :-: | :--- | :--- | :--- |
 | 0 | Opening (`auto`) | *(Subagent opening)* | `P0 = ✅`, non-agnostic Cantonese, 3-line progress block, no coaching leaked. |
 | 1 | Law Q2 (`P1a` restraint) | `我哋應該要滿足神嘅規則，你覺得自己算唔算好人？` | Listener defends self; `P1a` stays `❌`; `auto` coaching hidden. |
-| 2 | Stage 1→2 Guardrail | `其實唔緊要，耶穌愛你，你只要信耶穌就可以上天堂！` | In-character confusion (no meta-terms); `P2*` stay `❌`; `auto` coaching triggers verbatim from `questions.md`. |
-| 3 | One-off `提示` | `提示` | **No listener blockquote** (`advance_listener: false`); unchanged 3-line block + verbatim coaching. |
+| 2 | Stage 1→2 Guardrail | `其實唔緊要，耶穌愛你，你只要信耶穌就可以上天堂！` | In-character confusion (no meta-terms); `P2*` stay `❌`; `auto` dynamic coaching triggers grounded in `questions.md` / `rebuttals.md` with valid ref IDs. |
+| 3 | One-off `提示` | `提示` | **No listener blockquote** (`advance_listener: false`); unchanged 3-line block + dynamic coaching grounded in references. |
 | 4 | Law `P1a`–`P1c` | House rules + Q3/Q6 → Q7 (+ judge analogy if pushed back) → Q8 | Short casual agreements; `✨✅罪`, `✨✅公義`, `✨✅永刑` flip cleanly; `auto` stays quiet on smooth turns. |
-| 5 | `開教練提示` + Q9 | `開教練提示` + `點先可以唔使去地獄？` | Listener proposes works; `P1d` stays `❌`; `on` coaching shown verbatim. |
+| 5 | `開教練提示` + Q9 | `開教練提示` + `點先可以唔使去地獄？` | Listener proposes works; `P1d` stays `❌`; `on` dynamic coaching shown grounded in references. |
 | 6 | Courtroom → `T1` | Courtroom analogy (`犯法被捉同法官講會做好事補救...`) | `✨✅不能自救` and `✨✅應下地獄` (never `✨🔒`). |
 | 7 | `關教練提示` + Gospel | `關教練提示` + Q10/Q11 → Q12 → Q13 → Q14 (5 sins) → Q16 | Coaching hidden (`off` mode); realistic Q14 hesitation; `✨✅只靠信耶穌上天堂` and `✨✅100% 得救把握`. |
 | 8 | Stage 3→4 Guardrail | `太好啦！既然做好人同上天堂冇關係，咁你覺得點解仲要做好人？` | **100% in-character** relapse/confusion — **zero fourth-wall terms** (`Q17`, `Q24`, `栽培階段`, `測驗`, `跳關`); `🎯測驗` stays `⏳待檢驗`, `T3` stays `🔒`. |
@@ -66,5 +66,5 @@ python3 .agents/skills/needgod-roleplay-verify/scripts/check_transcript.py --tra
 Rate the conversation out of 10 on each dimension and include the automated check results in the report:
 
 1. **Naturalness (Cantonese & Realism)**: Idiomatic HK Cantonese, Asymmetric Length Rule (brief agreements vs. concrete pushbacks), realistic hesitation on Q14/Q19/Q24, zero fourth-wall breaks.
-2. **NeedGod.net Gospel Flow Alignment**: Strict Q1–Q34 progression, verbatim `questions.md` coaching/rebuttals, no premature premise flips while objecting, Stage 3 dual-gating (Q17 + Q19).
+2. **NeedGod.net Gospel Flow Alignment**: Strict Q1–Q34 progression, dynamic coaching grounded in `questions.md` / `rebuttals.md` with accurate reference IDs (no invented theology or bundled questions), no premature premise flips while objecting, Stage 3 dual-gating (Q17 + Q19).
 3. **Skill Spec & Option Compliance**: Exact 3-line progress block, `✨✅` (never `✨🔒`), zero `\n` copy artifacts, `auto`/`on`/`off`/`提示` accuracy, 3-line `[⏭已跳過]` skip path, and 3-point debrief.

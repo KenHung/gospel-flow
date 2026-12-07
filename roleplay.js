@@ -85,11 +85,11 @@
   }
 
   let hintSeq = 0;
-  async function loadDynamicHint(txt) {
+  async function loadDynamicHint(coaching) {
     const seq = ++hintSeq;
     $("dynHint").innerHTML = '<div class="rp-muted"><i class="fa-solid fa-spinner fa-spin"></i> 根據對話生成建議中…</div>';
     try {
-      const h = await api("/api/hint", { static: txt });
+      const h = await api("/api/hint", { coaching });
       if (seq !== hintSeq) return;
       $("dynHint").innerHTML = `<div class="rp-diag">${esc(h.diagnosis)}</div>` + h.options.map((o) =>
         `<button class="opt outline" data-ins="${esc(o.say).replace(/"/g, "&quot;")}" data-asked="${esc((o.ref || "").match(/^Q\d+[a-z]?$/) ? o.ref : "")}"><b>${esc(o.ref || "建議")} · ${esc(o.why)}</b>${esc(o.say)}</button>`).join("");
@@ -99,19 +99,15 @@
   }
 
   function renderCoach(res) {
-    const txt = res && res.show_coaching && res.coaching;
-    $("coachCard").hidden = !txt;
-    if (!txt) { hintSeq++; return; }
-    if (cfg.llm) loadDynamicHint(txt); else $("dynHint").innerHTML = "";
-    const lines = txt.split("\n");
-    $("coachHead").innerHTML = esc(lines[0].replace(/\*\*/g, "").replace(/`/g, ""));
-    $("coachOpts").innerHTML = lines.slice(1).map((l) => {
-      const m = l.match(/^-\s*(選項\s*\w)：`([^]*)`\s*$/);
-      if (!m) return "";
-      const body = m[2];
-      const q = body.match(/^([^：]*)：「([^]*)」$/);
-      const insert = q ? q[2] : body;
-      return `<button class="opt outline" data-ins="${esc(insert).replace(/"/g, "&quot;")}" data-asked="${esc(q ? q[1].split(/[\s（(]/)[0] : "")}"><b>${m[1]}${q ? " · " + esc(q[1]) : ""}</b>${esc(insert)}</button>`;
+    const c = res && res.show_coaching && res.coaching;
+    $("coachCard").hidden = !c;
+    if (!c) { hintSeq++; return; }
+    if (cfg.llm) loadDynamicHint(c); else $("dynHint").innerHTML = "";
+    $("coachHead").innerHTML = esc((c.note || "").replace(/`/g, ""));
+    $("coachOpts").innerHTML = (c.fallback_options || []).map((o, i) => {
+      const letter = "ABC"[i] || String(i + 1);
+      const asked = o.kind === "question" ? o.id : "";
+      return `<button class="opt outline" data-ins="${esc(o.text).replace(/"/g, "&quot;")}" data-asked="${esc(asked)}"><b>選項 ${letter} · ${esc(o.label)}</b>${esc(o.text)}</button>`;
     }).join("");
   }
 
@@ -168,7 +164,7 @@
       const c = personaJson;
       add("sys", `🎭 自訂聽眾：<b>${esc(c.label)}</b><br>已信前提：${(c.premises || []).join(", ") || "無"} · 難度：${esc(c.difficulty || "normal")}${c.tone ? " · 語氣：" + esc(c.tone) : ""}${c.notes ? "<br>要求：" + esc(c.notes) : ""}`);
     }
-    fresh = []; render(r.snapshot, null);
+    fresh = []; render(r.snapshot, r);
   }
 
   async function boot() {

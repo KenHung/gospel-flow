@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Deterministic state machine, progress renderer, guardrail engine, and
-verbatim coaching lookup for the needgod-roleplay-sim skill.
+structured coaching-context provider for the needgod-roleplay-sim skill.
 
 Division of labour: the LLM does ALL language judgement (which script question the
 user just asked, which objection the listener raised, whether a reply concedes a
-premise, whether an analogy fits, persona/tone/difficulty) and passes closed-set IDs.
-This script only validates those IDs against references/questions.md, does the
-premise/conclusion math, sequencing, guardrails, and rendering.
+premise, whether an analogy fits, persona/tone/difficulty, and dynamic coaching
+phrasing) and passes closed-set IDs here. This script validates those IDs against
+references/questions.md, references/rebuttals.md, and references/premises.json,
+computes premise/conclusion math, sequencing, guardrails, and outputs JSON by
+default (or formatted text with --format text / --text).
 
 Usage:
   sim_state.py catalog                      # list valid question IDs + objection IDs
@@ -17,7 +19,8 @@ Usage:
                     [--objection ID] [--mismatch] [--coach auto|on|off] [--hint]
                     [--check-reply TEXT]
   sim_state.py status
-init/turn/status accept [--state PATH] [--json].
+All commands accept [--format json|text] (default: json) or --text;
+init/turn/status also accept [--state PATH].
 """
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ import re
 from pathlib import Path
 
 DEFAULT_STATE_PATH = Path("/tmp/needgod_sim_state.json")
+DEFAULT_OPENER = "Hi, 可以問你一條問題嗎"
 REFERENCES_DIR = Path(__file__).resolve().parent.parent / "references"
 QUESTIONS_MD_PATH = REFERENCES_DIR / "questions.md"
 REBUTTALS_MD_PATH = REFERENCES_DIR / "rebuttals.md"
@@ -36,6 +40,7 @@ PREMISES_DATA = json.loads(PREMISES_JSON_PATH.read_text(encoding="utf-8"))
 LAW = tuple(k for k, v in PREMISES_DATA["premises"].items() if v["stage"] == 1)
 GOSPEL = tuple(k for k, v in PREMISES_DATA["premises"].items() if v["stage"] == 2)
 PREMISES = tuple(PREMISES_DATA["premises"])
+CONCLUSIONS = ("T1", "T2a", "T2b", "T3")
 LABELS = {k: v["short"] for k, v in PREMISES_DATA["premises"].items() if k != "P0"}
 CONCL_LABELS = {k: v["label"] for k, v in PREMISES_DATA["conclusions"].items()}
 _Q_TAGS: dict[str, list[str]] = {}
@@ -54,7 +59,7 @@ PERSONAS = {
     "agnostic": {"label": "阿文（不可知論者，唔確定有冇神，覺得死咗就冇）", "premises": []},
     "christian": {"label": "阿欣（自稱基督徒，自細返教會）", "premises": list(PREMISES)},
 }
-# Non-premise focus -> rebuttal tag in questions.md (premise foci use their own ID as tag)
+# Non-premise focus -> rebuttal tag in rebuttals.md (premise foci use their own ID as tag)
 FOCUS_TAG = {"testing_q17": "檢驗 P2c", "testing_q19": "檢驗 T2b", "T3": "T3"}
 
 # Only mechanical ID tokens; semantic fourth-wall judgement belongs to the LLM.
@@ -121,6 +126,8 @@ def focus_key(s):
 
 def focus_sequence(focus, questions):
     """Ordered script questions for a focus, derived from premises.json / questions.md."""
+    if focus == "done":
+        return []
     if focus in PREMISES:
         return [q for q in PREMISES_DATA["premises"][focus]["qs"] if q in questions]
     stage = "測驗" if focus.startswith("testing") else "栽培"
@@ -129,9 +136,45 @@ def focus_sequence(focus, questions):
     return seq[seq.index(anchor):] if anchor in seq else seq
 
 
-def build_coaching_block(s, guardrail, mismatch=False):
+def make_snapshot(s, flipped=frozenset(), derived=frozenset()):
+    return {
+        "premises": dict(s["premises"]),
+        "conclusions": conclusions(s),
+        "testing": s["testing_status"],
+        "q17_passed": bool(s["q17_passed"]),
+        "q19_passed": bool(s["q19_passed"]),
+        "focus": focus_key(s),
+        "prefulfilled": list(s.get("prefulfilled_premises", [])),
+        "asked": list(s.get("asked", [])),
+        "objection": s.get("objection"),
+        "coach_mode": s["coach_mode"],
+        "persona": s["persona"],
+        "persona_label": s["persona_label"],
+        "persona_card": s.get("persona_card", {}),
+        "progress_block": render_progress_block(s, flipped, derived),
+    }
+
+
+def build_coaching(s, guardrail=None, mismatch=False, reason=None):
+    """Structured coaching context + static fallback options derived from references."""
     questions, rebuttals = parse_questions_md()
     focus = focus_key(s)
+    resolved_reason = (
+        f"guardrail_{guardrail}" if guardrail
+        else "mismatch" if mismatch
+        else reason or "coach_on"
+    )
+    if focus == "done":
+        return {
+            "reason": resolved_reason,
+            "focus": "done",
+            "note": "已完成全部階段（T3 已建立），可以進行 3 點總結（Debrief）。",
+            "objection": None,
+            "reference_questions": [],
+            "reference_rebuttal": None,
+            "fallback_options": [],
+        }
+
     seq = focus_sequence(focus, questions)
     asked = set(s.get("asked", []))
     qs = [q for q in seq if q not in asked] or seq[-1:]  # next unasked; else re-ask the closing question
@@ -143,15 +186,53 @@ def build_coaching_block(s, guardrail, mismatch=False):
         note = f"所用比喻未對應對方嘅異議，目前焦點為 `{focus}`；建議改用對應應對，或按順序推進 `{qs[0]}`。"
     else:
         note = f"目前焦點為 `{focus}`，建議按順序推進 `{qs[0]}`。"
-    opts = [f"{q}：「{questions[q]['text']}」" for q in qs[:2]]
+
+    ref_questions = [
+        {"id": q, "text": questions[q]["text"], "stage": questions[q]["stage"], "tag": questions[q]["tag"]}
+        for q in qs
+    ]
     obj = s.get("objection")
     tag = FOCUS_TAG.get(focus, focus)
-    reb = obj if obj in rebuttals else next((r for r, v in rebuttals.items() if v["tag"] == tag), None)
-    if reb:
-        opts.append(f"應對（{reb}）：「{rebuttals[reb]['text']}」")
+    reb_id = obj if obj in rebuttals else next((r for r, v in rebuttals.items() if v["tag"] == tag), None)
+    ref_rebuttal = (
+        {"id": reb_id, "tag": rebuttals[reb_id]["tag"], "text": rebuttals[reb_id]["text"]}
+        if reb_id else None
+    )
+
+    fallback = [
+        {"id": q, "kind": "question", "label": q, "text": questions[q]["text"]}
+        for q in qs[:2]
+    ]
+    if ref_rebuttal:
+        fallback.append({
+            "id": ref_rebuttal["id"],
+            "kind": "rebuttal",
+            "label": f"應對（{ref_rebuttal['id']}）",
+            "text": ref_rebuttal["text"],
+        })
     elif len(qs) >= 3:
-        opts.append(f"{qs[2]}：「{questions[qs[2]]['text']}」")
-    return "\n".join([f"💡 **教練提示**：{note}"] + [f"- 選項 {'ABC'[i]}：`{o}`" for i, o in enumerate(opts[:3])])
+        q2 = qs[2]
+        fallback.append({"id": q2, "kind": "question", "label": q2, "text": questions[q2]["text"]})
+
+    return {
+        "reason": resolved_reason,
+        "focus": focus,
+        "note": note,
+        "objection": obj,
+        "reference_questions": ref_questions,
+        "reference_rebuttal": ref_rebuttal,
+        "fallback_options": fallback[:3],
+    }
+
+
+def format_coaching_text(coaching: dict | None) -> str | None:
+    """Render static fallback coaching block in Markdown text format."""
+    if not coaching:
+        return None
+    lines = [f"💡 **教練提示**：{coaching['note']}"]
+    for i, opt in enumerate(coaching["fallback_options"][:3]):
+        lines.append(f"- 選項 {'ABC'[i]}：`{opt['label']}：「{opt['text']}」`")
+    return "\n".join(lines)
 
 
 def split_ids(raw, valid, what):
@@ -175,8 +256,10 @@ def save(path, s):
 
 def cmd_catalog(_a):
     questions, rebuttals = parse_questions_md()
-    return {"questions": {q: f"[{v['stage']}|{v['tag'] or '-'}] {v['text']}" for q, v in questions.items()},
-            "objections": {r: f"[{v['tag']}] {v['text']}" for r, v in rebuttals.items()}}
+    return {
+        "questions": {q: f"[{v['stage']}|{v['tag'] or '-'}] {v['text']}" for q, v in questions.items()},
+        "objections": {r: f"[{v['tag']}] {v['text']}" for r, v in rebuttals.items()},
+    }
 
 
 def cmd_init(a):
@@ -190,18 +273,40 @@ def cmd_init(a):
     raw = a.preset if a.preset is not None else ",".join(card.get("premises", []))
     initial = split_ids(raw, PREMISES, "preset premise")
     card["premises"] = initial
-    s = {"persona": name, "persona_label": card["label"], "persona_card": card, "coach_mode": a.coach,
-         "coach_after": a.coach_after, "premises": {k: k in initial for k in PREMISES},
-         "prefulfilled_premises": initial, "q17_passed": False, "q19_passed": False,
-         "testing_status": "pending", "t3": False, "asked": [], "objection": None,
-         "last_focus": None, "stuck_turns": 0}
+    s = {
+        "persona": name,
+        "persona_label": card["label"],
+        "persona_card": card,
+        "coach_mode": a.coach,
+        "coach_after": a.coach_after,
+        "premises": {k: k in initial for k in PREMISES},
+        "prefulfilled_premises": initial,
+        "q17_passed": False,
+        "q19_passed": False,
+        "testing_status": "pending",
+        "t3": False,
+        "asked": [],
+        "objection": None,
+        "last_focus": None,
+        "stuck_turns": 0,
+    }
     s["last_focus"] = focus_key(s)
     save(a.state, s)
     show = a.coach == "on"
-    return {"persona": name, "persona_label": card["label"], "persona_card": card,
-            "default_opener": "Hi, 可以問你一條問題嗎", "coach_mode": a.coach, "advance_listener": True,
-            "show_coaching": show, "progress_block": render_progress_block(s),
-            "coaching_block": build_coaching_block(s, None) if show else None}
+    snap = make_snapshot(s)
+    return {
+        "persona": name,
+        "persona_label": card["label"],
+        "persona_card": card,
+        "default_opener": DEFAULT_OPENER,
+        "coach_mode": a.coach,
+        "advance_listener": True,
+        "focus": snap["focus"],
+        "show_coaching": show,
+        "snapshot": snap,
+        "progress_block": snap["progress_block"],
+        "coaching": build_coaching(s, reason="coach_on") if show else None,
+    }
 
 
 def cmd_turn(a):
@@ -214,10 +319,25 @@ def cmd_turn(a):
         s["coach_mode"] = a.coach
     if a.hint:  # one-off `提示`: never advance listener or premises
         save(a.state, s)
-        return {"advance_listener": False, "coach_mode": s["coach_mode"], "guardrail": None,
-                "show_coaching": True, "debrief_ready": False, "focus": focus_key(s),
-                "progress_block": render_progress_block(s),
-                "coaching_block": build_coaching_block(s, None), "reply_lint_warnings": []}
+        snap = make_snapshot(s)
+        return {
+            "advance_listener": False,
+            "coach_mode": s["coach_mode"],
+            "guardrail": None,
+            "mismatch": False,
+            "show_coaching": True,
+            "debrief_ready": False,
+            "focus": snap["focus"],
+            "stuck_turns": s["stuck_turns"],
+            "objection": s["objection"],
+            "persona_card": s.get("persona_card"),
+            "newly_flipped": [],
+            "newly_derived": [],
+            "snapshot": snap,
+            "progress_block": snap["progress_block"],
+            "coaching": build_coaching(s, reason="hint"),
+            "reply_lint_warnings": [],
+        }
 
     before = conclusions(s)
     flips, unflips = split_ids(a.flip, PREMISES, "premise"), split_ids(a.unflip, PREMISES, "premise")
@@ -269,34 +389,85 @@ def cmd_turn(a):
     s["last_focus"] = focus
 
     mode = s["coach_mode"]
-    trigger = guardrail is not None or a.mismatch or s["stuck_turns"] >= s.get("coach_after", 2)
+    stuck_triggered = s["stuck_turns"] >= s.get("coach_after", 2)
+    trigger = guardrail is not None or a.mismatch or stuck_triggered
     show = mode == "on" or (mode == "auto" and trigger)
+    reason = "stuck" if stuck_triggered else "coach_on"
     warnings = [f"Fourth-wall violation detected in listener reply: {m.group(0)!r}"
                 for pat in FOURTH_WALL if a.check_reply and (m := pat.search(a.check_reply))]
     save(a.state, s)
-    return {"advance_listener": True, "coach_mode": mode, "guardrail": guardrail, "show_coaching": show,
-            "debrief_ready": "T3" in derived, "focus": focus, "stuck_turns": s["stuck_turns"],
-            "objection": s["objection"], "persona_card": s.get("persona_card"),
-            "progress_block": render_progress_block(s, flipped, derived),
-            "coaching_block": build_coaching_block(s, guardrail, a.mismatch) if show else None,
-            "reply_lint_warnings": warnings}
+    snap = make_snapshot(s, flipped, derived)
+    return {
+        "advance_listener": True,
+        "coach_mode": mode,
+        "guardrail": guardrail,
+        "mismatch": bool(a.mismatch),
+        "show_coaching": show,
+        "debrief_ready": "T3" in derived,
+        "focus": focus,
+        "stuck_turns": s["stuck_turns"],
+        "objection": s["objection"],
+        "persona_card": s.get("persona_card"),
+        "newly_flipped": [k for k in PREMISES if k in flipped],
+        "newly_derived": [k for k in CONCLUSIONS if k in derived],
+        "snapshot": snap,
+        "progress_block": snap["progress_block"],
+        "coaching": build_coaching(s, guardrail, a.mismatch, reason=reason) if show else None,
+        "reply_lint_warnings": warnings,
+    }
 
 
 def cmd_status(a):
     s = load(a.state)
-    return {"state": s, "conclusions": conclusions(s), "focus": focus_key(s),
-            "progress_block": render_progress_block(s)}
+    snap = make_snapshot(s)
+    return {
+        "state": s,
+        "conclusions": snap["conclusions"],
+        "focus": snap["focus"],
+        "snapshot": snap,
+        "progress_block": snap["progress_block"],
+        "coaching": build_coaching(s, reason="status"),
+    }
+
+
+def format_text_output(cmd: str, out: dict) -> str:
+    if cmd == "catalog":
+        lines = ["=== QUESTIONS ==="]
+        lines += [f"{qid}: {desc}" for qid, desc in out["questions"].items()]
+        lines.append("\n=== OBJECTIONS ===")
+        lines += [f"{oid}: {desc}" for oid, desc in out["objections"].items()]
+        return "\n".join(lines)
+
+    skip_keys = {"progress_block", "coaching", "snapshot", "state"}
+    meta = {k: v for k, v in out.items() if k not in skip_keys}
+    parts = [json.dumps(meta, ensure_ascii=False)]
+    if out.get("progress_block"):
+        parts.append(f"--- PROGRESS_BLOCK (copy verbatim) ---\n{out['progress_block']}")
+    if out.get("coaching"):
+        ctx = {k: v for k, v in out["coaching"].items() if k != "fallback_options"}
+        parts.append(
+            "--- COACHING_CONTEXT (adapt dynamically per references/coaching-rules.md) ---\n"
+            + json.dumps(ctx, ensure_ascii=False, indent=2)
+        )
+        fallback = format_coaching_text(out["coaching"])
+        if fallback:
+            parts.append(f"--- COACHING_FALLBACK (static text) ---\n{fallback}")
+    return "\n\n".join(parts)
 
 
 def main():
     ap = argparse.ArgumentParser(description="NeedGod roleplay deterministic state engine")
     sub = ap.add_subparsers(dest="cmd", required=True)
     coach = ["auto", "on", "off"]
-    sub.add_parser("catalog")
-    cmds = {n: sub.add_parser(n) for n in ("init", "turn", "status")}
-    for p in cmds.values():
-        p.add_argument("--state", type=Path, default=DEFAULT_STATE_PATH)
-        p.add_argument("--json", action="store_true", help="Output raw JSON instead of ready-to-copy markdown")
+    cmds = {n: sub.add_parser(n) for n in ("catalog", "init", "turn", "status")}
+    for name, p in cmds.items():
+        p.add_argument("--format", choices=["json", "text"], default="json",
+                       help="Output format (default: json; use text for copy-ready progress block)")
+        p.add_argument("--text", action="store_const", const="text", dest="format",
+                       help="Shorthand for --format text")
+        if name != "catalog":
+            p.add_argument("--state", type=Path, default=DEFAULT_STATE_PATH)
+
     i, t = cmds["init"], cmds["turn"]
     i.add_argument("--persona", choices=list(PERSONAS), default="moralist")
     i.add_argument("--persona-json", default=None,
@@ -318,13 +489,10 @@ def main():
 
     a = ap.parse_args()
     out = {"catalog": cmd_catalog, "init": cmd_init, "turn": cmd_turn, "status": cmd_status}[a.cmd](a)
-    if a.cmd == "catalog" or a.json:
+    if a.format == "text":
+        print(format_text_output(a.cmd, out))
+    else:
         print(json.dumps(out, ensure_ascii=False, indent=2))
-        return
-    print(json.dumps({k: v for k, v in out.items() if k not in ("progress_block", "coaching_block")}, ensure_ascii=False))
-    for key, title in (("progress_block", "PROGRESS_BLOCK"), ("coaching_block", "COACHING_BLOCK")):
-        if out.get(key):
-            print(f"\n--- {title} (copy verbatim) ---\n{out[key]}")
 
 
 if __name__ == "__main__":
