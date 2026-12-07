@@ -15,14 +15,22 @@
 <body>
   <header class="site-nav">
     <div class="container site-nav-inner">
-      <a class="site-brand" href="./index.html"><i class="fa-solid fa-comments"></i> NeedGod 佈道法</a>
-      <nav>
-        <ul class="site-links">
-          <li><a href="./questions.html">Questions</a></li>
-          <li><a href="./flashcards.html">Flashcards</a></li>
-          <li><a href="./roleplay.html" aria-current="page">Roleplay</a></li>
-        </ul>
-      </nav>
+      <a class="site-brand" href="./index.html"><i class="fa-solid fa-comments" aria-hidden="true"></i> NeedGod 佈道法</a>
+      <div class="site-menu">
+        <button type="button" class="site-menu-toggle" aria-expanded="false" aria-controls="site-menu-panel">
+          <span class="site-menu-label site-menu-label-open">Open menu</span>
+          <span class="site-menu-label site-menu-label-close">Close menu</span>
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+        <nav id="site-menu-panel">
+          <ul class="site-links">
+            <li><a href="./questions.html">Questions</a></li>
+            <li><a href="./flashcards.html">Flashcards</a></li>
+            <li><a href="./roleplay.html" aria-current="page">Roleplay</a></li>
+          </ul>
+        </nav>
+      </div>
     </div>
   </header>
 
@@ -30,74 +38,54 @@
     <!-- ============ CHAT ============ -->
     <section class="rp-chat" aria-label="對話">
       <div class="rp-bar">
-        <select id="persona" aria-label="角色">
-          <option value="moralist">阿明 · 好人派</option>
+        <select id="persona" aria-label="聽眾角色">
+          <option value="moralist">自認好人</option>
           <option value="atheist">無神論者</option>
           <option value="agnostic">不可知論者</option>
           <option value="christian">自稱基督徒</option>
-          <option value="custom">✏️ 自訂…</option>
+          <option value="custom">✏️ 自訂角色…</option>
         </select>
-        <button id="editCustom" class="outline secondary" title="自訂聽眾"><i class="fa-solid fa-user-pen"></i></button>
-        <select id="coachMode" aria-label="教練模式" title="教練提示">
-          <option value="auto">教練：自動</option>
-          <option value="on">教練：常開</option>
-          <option value="off">教練：關</option>
+        <button id="editCustom" class="outline secondary" title="自訂角色"><i class="fa-solid fa-user-pen"></i></button>
+        <select id="coachMode" aria-label="提示模式" title="提示模式">
+          <option value="auto">提示：自動</option>
+          <option value="on">提示：開啟</option>
+          <option value="off">提示：關閉</option>
         </select>
-        <button id="restart" class="outline secondary"><i class="fa-solid fa-rotate-right"></i> 重新開始</button>
-        <span id="modeBadge" class="rp-badge"></span>
-        <button id="togglePanel" class="outline secondary" aria-label="顯示／隱藏內部狀態" title="內部狀態">
-          <i class="fa-solid fa-gauge-high"></i> 內部狀態
+        <button id="restart" class="outline secondary" title="重新開始"><i class="fa-solid fa-rotate-right"></i> <span class="rp-btn-text">重新開始</span></button>
+        <button id="togglePanel" class="outline secondary" aria-label="顯示／隱藏聽眾狀態" title="聽眾狀態">
+          <i class="fa-solid fa-gauge-high"></i> <span class="rp-btn-text">狀態</span>
         </button>
       </div>
 
       <div id="log" class="rp-log" aria-live="polite"></div>
 
       <form id="composer" class="rp-composer">
-        <textarea id="input" rows="1" placeholder="用廣東話輸入你嘅說話…（Enter 送出，Shift+Enter 換行）" autocomplete="off"></textarea>
-        <button type="button" id="hintBtn" class="outline" title="一次性提示"><i class="fa-regular fa-lightbulb"></i> 提示</button>
-        <button type="submit" id="send"><i class="fa-solid fa-paper-plane"></i></button>
+        <textarea id="input" rows="1" placeholder="用廣東話輸入你嘅說話…" autocomplete="off"></textarea>
+        <button type="button" id="hintBtn" class="outline" title="取得提示"><i class="fa-regular fa-lightbulb"></i> <span class="rp-btn-text">提示</span></button>
+        <button type="submit" id="send" aria-label="送出"><i class="fa-solid fa-paper-plane"></i></button>
       </form>
     </section>
 
+    <div id="sideBackdrop" class="rp-backdrop" aria-hidden="true"></div>
+
     <!-- ============ SIDE PANEL ============ -->
-    <aside id="side" class="rp-side" aria-label="內部狀態">
-      <article class="rp-card">
-        <details open>
-          <summary><i class="fa-solid fa-route"></i> 旅程</summary>
-        <ol id="journey" class="rp-journey"></ol>
-      </details>
-      </article>
+    <aside id="side" class="rp-side" aria-label="聽眾狀態">
+      <div class="rp-side-head">
+        <strong><i class="fa-solid fa-gauge-high"></i> 聽眾狀態</strong>
+        <button type="button" id="closePanel" class="outline secondary" aria-label="關閉側欄"><i class="fa-solid fa-xmark"></i></button>
+      </div>
 
       <article class="rp-card">
         <details open>
-          <summary><i class="fa-solid fa-brain"></i> 聽眾信念 <small>internal state</small></summary>
-        <div id="beliefs"></div>
-      </details>
-      </article>
-
-      <article class="rp-card" id="focusCard">
-        <details open>
-          <summary><i class="fa-solid fa-bullseye"></i> 目前焦點</summary>
-        <div id="focus"></div>
-      </details>
-      </article>
-
-      <article class="rp-card rp-coach" id="coachCard" hidden>
-        <details open>
-          <summary><i class="fa-regular fa-lightbulb"></i> 教練提示</summary>
-        <div id="dynHint"></div>
-        <details class="rp-ref">
-          <summary>📖 劇本原文（固定）</summary>
-          <p id="coachHead" class="rp-muted"></p>
-          <div id="coachOpts"></div>
+          <summary><i class="fa-solid fa-route"></i> 對話階段</summary>
+          <ol id="journey" class="rp-journey"></ol>
         </details>
-      </details>
       </article>
 
       <article class="rp-card">
-        <details>
-          <summary><i class="fa-solid fa-terminal"></i> 原始進度 <small>progress block</small></summary>
-          <pre id="raw"></pre>
+        <details open>
+          <summary><i class="fa-solid fa-brain"></i> 聽眾信念</summary>
+          <div id="beliefs"></div>
         </details>
       </article>
     </aside>
@@ -105,13 +93,13 @@
 
   <dialog id="customDlg">
     <article>
-      <header><button aria-label="Close" rel="prev" id="customClose"></button><strong>✏️ 自訂聽眾</strong></header>
-      <label>角色描述 / 額外要求（自由輸入）
+      <header><button aria-label="Close" rel="prev" id="customClose"></button><strong>✏️ 自訂角色</strong></header>
+      <label>角色描述（自由輸入）
         <textarea id="customText" rows="6" placeholder="例：佛教徒阿媽，60 歲，語氣溫和但好堅持；信有神但覺得人人都有佛性，唔肯承認自己有罪。講嘢簡短，偶爾打岔講返屋企事。"></textarea>
       </label>
       <label>難度
         <select id="customDiff">
-          <option value="easy">容易（容易接受）</option>
+          <option value="easy">容易（較易接受）</option>
           <option value="normal" selected>普通</option>
           <option value="hard">困難（多反駁、難說服）</option>
         </select>
@@ -124,6 +112,7 @@
     </article>
   </dialog>
 
+  <script src="./nav.js"></script>
   <script src="./roleplay.js"></script>
 </body>
 

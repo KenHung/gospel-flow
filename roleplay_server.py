@@ -216,5 +216,6 @@ if __name__ == "__main__":
     if not AGY:
         raise SystemExit("agy CLI not found in PATH")
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    print(f"http://localhost:{port}/roleplay.html  (agy · {AGY_MODEL})")
-    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    host = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("HOST", "127.0.0.1")
+    print(f"http://{host}:{port}/roleplay.html  (agy · {AGY_MODEL})")
+    ThreadingHTTPServer((host, port), H).serve_forever()

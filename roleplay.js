@@ -10,7 +10,8 @@
     { n: "開場", k: "open" }, { n: "律法", k: "law" }, { n: "福音", k: "gospel" },
     { n: "測驗", k: "test" }, { n: "栽培", k: "disciple" },
   ];
-  const TESTING = { pending: "⏳ 待檢驗", loop: "🔄 回圈重溫", q17_ok: "🟡 Q17 通過", q19_ok: "🟡 Q19 通過", passed: "✅ 通過檢驗" };
+  const TESTING = { pending: "⏳ 待檢驗", loop: "🔄 重溫福音", q17_ok: "🟡 Q17 通過", q19_ok: "🟡 Q19 通過", passed: "✅ 通過檢驗" };
+  const DIFF_LABEL = { easy: "容易", normal: "普通", hard: "困難" };
 
   let snap = null, busy = false, fresh = [];
 
@@ -75,45 +76,40 @@
     $("beliefs").innerHTML = h;
   }
 
-  function renderFocus(s, res) {
-    const f = s.focus;
-    let h = f ? `<div><b>${f}</b> ${PREMS[f] || CONCL[f] || ""}</div>` : '<div class="rp-muted">—</div>';
-    if (res && res.stuck_turns) h += `<div class="rp-muted">卡咗 ${res.stuck_turns} 回合</div>`;
-    if (s.objection) h += `<div class="rp-obj"><b>聽眾反對：</b>${esc(s.objection)}</div>`;
-    if (res && res.guardrail) h += `<div class="rp-guard"><i class="fa-solid fa-triangle-exclamation"></i> 跳關警示：${esc(typeof res.guardrail === "string" ? res.guardrail : JSON.stringify(res.guardrail))}</div>`;
-    $("focus").innerHTML = h;
-  }
-
   let hintSeq = 0;
-  async function loadDynamicHint(coaching) {
+  async function loadDynamicHint(coaching, target) {
     const seq = ++hintSeq;
-    $("dynHint").innerHTML = '<div class="rp-muted"><i class="fa-solid fa-spinner fa-spin"></i> 根據對話生成建議中…</div>';
     try {
       const h = await api("/api/hint", { coaching });
-      if (seq !== hintSeq) return;
-      $("dynHint").innerHTML = `<div class="rp-diag">${esc(h.diagnosis)}</div>` + h.options.map((o) =>
-        `<button class="opt outline" data-ins="${esc(o.say).replace(/"/g, "&quot;")}"><b>${esc(o.ref || "建議")} · ${esc(o.why)}</b>${esc(o.say)}</button>`).join("");
+      if (seq !== hintSeq || !target.isConnected) return;
+      target.innerHTML = `<div class="rp-diag">${esc(h.diagnosis)}</div>` + h.options.map((o) =>
+        `<button type="button" class="opt outline" data-ins="${esc(o.say).replace(/"/g, "&quot;")}"><b>${esc(o.ref || "建議")} · ${esc(o.why)}</b>${esc(o.say)}</button>`).join("");
+      $("log").scrollTop = $("log").scrollHeight;
     } catch (e) {
-      if (seq === hintSeq) $("dynHint").innerHTML = '<div class="rp-muted">（動態建議暫時未能生成，請參考下方劇本原文）</div>';
+      if (seq === hintSeq && target.isConnected) target.innerHTML = '<div class="rp-muted">（暫時未能生成即時建議，請參考下方參考話術）</div>';
     }
   }
 
   function renderCoach(res) {
     const c = res && res.show_coaching && res.coaching;
-    $("coachCard").hidden = !c;
     if (!c) { hintSeq++; return; }
-    loadDynamicHint(c);
-    $("coachHead").innerHTML = esc((c.note || "").replace(/`/g, ""));
-    $("coachOpts").innerHTML = (c.options || []).map((o, i) => {
+    const staticOpts = (c.options || []).map((o, i) => {
       const letter = "ABC"[i] || String(i + 1);
-      return `<button class="opt outline" data-ins="${esc(o.text).replace(/"/g, "&quot;")}"><b>選項 ${letter} · ${esc(o.label)}</b>${esc(o.text)}</button>`;
+      return `<button type="button" class="opt outline" data-ins="${esc(o.text).replace(/"/g, "&quot;")}"><b>選項 ${letter} · ${esc(o.label)}</b>${esc(o.text)}</button>`;
     }).join("");
+    const note = esc((c.note || "").replace(/`/g, ""));
+    const guard = res && res.guardrail
+      ? `<div class="rp-guard"><i class="fa-solid fa-triangle-exclamation"></i> 跳關警示：${esc(typeof res.guardrail === "string" ? res.guardrail : JSON.stringify(res.guardrail))}</div>`
+      : "";
+    const html = `${guard}<div class="rp-dyn-hint"><div class="rp-muted"><i class="fa-solid fa-spinner fa-spin"></i> 正在生成建議…</div></div>` +
+      `<details class="rp-ref"><summary>📖 參考話術</summary><p class="rp-muted">${note}</p><div class="rp-ref-opts">${staticOpts}</div></details>`;
+    const box = add("hint", html, '<i class="fa-regular fa-lightbulb"></i> 提示');
+    loadDynamicHint(c, box.querySelector(".rp-dyn-hint"));
   }
 
   function render(s, res) {
     snap = s;
-    renderJourney(s); renderBeliefs(s); renderFocus(s, res); renderCoach(res);
-    $("raw").textContent = s.progress_block.replace(/```(text)?/g, "").trim();
+    renderJourney(s); renderBeliefs(s); renderCoach(res);
     $("coachMode").value = s.coach_mode;
   }
 
@@ -130,7 +126,7 @@
       if (res.listener) {
         const m = add("them", esc(res.listener), esc(label().split("（")[0]));
         const chips = [...res.newly_flipped.map((i) => `✨ ${i} ${PREMS[i]}`), ...res.newly_derived.map((i) => `🎉 ${i} ${CONCL[i]}`)];
-        if (res.reply_lint_warnings && res.reply_lint_warnings.length) chips.push("⚠ 洩漏編號：" + res.reply_lint_warnings.join(","));
+        if (res.reply_lint_warnings && res.reply_lint_warnings.length) chips.push("⚠ 提及內部編號：" + res.reply_lint_warnings.join(","));
         if (chips.length) m.insertAdjacentHTML("beforeend", `<div class="chips">${chips.map((c) => `<span class="chip ${c.startsWith("⚠") ? "warn" : ""}">${esc(c)}</span>`).join("")}</div>`);
       }
       if (res.debrief_ready) add("sys", "🏁 練習完成！可以重新開始或換個角色再試。");
@@ -146,12 +142,12 @@
     const body = { coach: $("coachMode").value };
     if (personaJson) body.persona_json = personaJson; else body.persona = $("persona").value;
     const r = await api("/api/init", body);
-    add("sys", "你扮演佈道者，右邊係聽眾嘅內部狀態。可以用 <b>提示</b> 取得教練建議。");
+    add("sys", "你扮演佈道者，隨時可以按 <b>提示</b> 取得對話建議。");
     add("me", esc(r.opener), "你（開場白）");
     add("them", esc(r.opener_reply), esc(r.persona_label.split("（")[0]));
     if (personaJson) {
       const c = personaJson;
-      add("sys", `🎭 自訂聽眾：<b>${esc(c.label)}</b><br>已信前提：${(c.premises || []).join(", ") || "無"} · 難度：${esc(c.difficulty || "normal")}${c.tone ? " · 語氣：" + esc(c.tone) : ""}${c.notes ? "<br>要求：" + esc(c.notes) : ""}`);
+      add("sys", `🎭 自訂角色：<b>${esc(c.label)}</b><br>已信前提：${(c.premises || []).join(", ") || "無"} · 難度：${esc(DIFF_LABEL[c.difficulty] || c.difficulty || "普通")}${c.tone ? " · 語氣：" + esc(c.tone) : ""}${c.notes ? "<br>要求：" + esc(c.notes) : ""}`);
     }
     fresh = []; render(r, r);
   }
@@ -169,9 +165,16 @@
       ["✝️ 福音", GOSPEL_IDS, byStage(pdata.conclusions, 2)],
       ["🌱 栽培", [], byStage(pdata.conclusions, 4)],
     ];
-    const cfg = await api("/api/config");
-    $("modeBadge").textContent = "AI 聽眾 · " + cfg.model;
     await start();
+  }
+
+  function resizeInput(el) {
+    el.style.height = "auto";
+    const maxH = parseFloat(getComputedStyle(el).maxHeight) || 128;
+    const border = el.offsetHeight - el.clientHeight;
+    const next = el.scrollHeight + border;
+    el.style.height = Math.min(next, maxH) + "px";
+    el.style.overflowY = next > maxH ? "auto" : "hidden";
   }
 
   /* ---------- events ---------- */
@@ -179,13 +182,13 @@
     e.preventDefault();
     const t = $("input").value.trim();
     if (!t) return;
-    $("input").value = ""; $("input").style.height = "";
+    $("input").value = ""; $("input").style.height = ""; $("input").style.overflowY = "hidden";
     send(t);
   });
   $("input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); }
   });
-  $("input").addEventListener("input", (e) => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; });
+  $("input").addEventListener("input", (e) => resizeInput(e.target));
   $("hintBtn").addEventListener("click", () => send("", true));
   let customCard = null;
   $("restart").addEventListener("click", () => start($("persona").value === "custom" ? customCard : null));
@@ -208,16 +211,25 @@
     finally { b.disabled = false; b.removeAttribute("aria-busy"); }
   });
   $("editCustom").addEventListener("click", () => { $("persona").value = "custom"; $("customDlg").showModal(); });
-  $("coachCard").addEventListener("click", (e) => {
+  $("log").addEventListener("click", (e) => {
     const b = e.target.closest(".opt");
     if (!b) return;
-    $("input").value = b.dataset.ins;
-    $("input").focus();
+    const inp = $("input");
+    inp.value = b.dataset.ins;
+    resizeInput(inp);
+    inp.focus();
   });
+  const setDrawer = (open) => {
+    $("side").classList.toggle("open", open);
+    $("sideBackdrop").classList.toggle("open", open);
+  };
   $("togglePanel").addEventListener("click", () => {
-    if (window.matchMedia("(max-width: 900px)").matches) $("side").classList.toggle("open");
+    if (window.matchMedia("(max-width: 900px)").matches) setDrawer(!$("side").classList.contains("open"));
     else document.querySelector(".rp").classList.toggle("collapsed");
   });
+  $("closePanel").addEventListener("click", () => setDrawer(false));
+  $("sideBackdrop").addEventListener("click", () => setDrawer(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setDrawer(false); });
 
   const setNav = () => document.documentElement.style.setProperty("--nav-h", document.querySelector(".site-nav").offsetHeight + "px");
   setNav(); window.addEventListener("resize", setNav);
