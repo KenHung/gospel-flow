@@ -9,8 +9,21 @@
       "objection": { "type": ["string", "null"] },
       "mismatch": { "type": "boolean" },
       "drift": { "type": "boolean" },
-      "stage_attempt": { "type": ["integer", "null"] },
-      "testing": { "type": ["string", "null"] },
+      "stage_attempt": {
+        "anyOf": [
+          { "type": "integer", "enum": [2, 4] },
+          { "type": "null" }
+        ]
+      },
+      "testing": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": ["pending", "loop", "q17_ok", "q19_ok", "passed"]
+          },
+          { "type": "null" }
+        ]
+      },
       "t3": { "type": "boolean" }
     },
     "required": ["listener"]
@@ -21,7 +34,7 @@
       "label": { "type": "string" },
       "premises": { "type": "array", "items": { "type": "string" } },
       "tone": { "type": "string" },
-      "difficulty": { "type": "string" },
+      "difficulty": { "type": "string", "enum": ["easy", "normal", "hard"] },
       "objections": { "type": "array", "items": { "type": "string" } },
       "notes": { "type": "string" }
     },

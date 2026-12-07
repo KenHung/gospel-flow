@@ -14,6 +14,7 @@ REFERENCES_DIR = Path(__file__).resolve().parent.parent / "references"
 QUESTIONS_MD_PATH = REFERENCES_DIR / "questions.md"
 REBUTTALS_MD_PATH = REFERENCES_DIR / "rebuttals.md"
 PREMISES_JSON_PATH = REFERENCES_DIR / "premises.json"
+SCHEMAS_JSON_PATH = REFERENCES_DIR / "schemas.json"
 
 PREMISES_DATA = json.loads(PREMISES_JSON_PATH.read_text(encoding="utf-8"))
 PREM_META = PREMISES_DATA["premises"]
@@ -32,6 +33,8 @@ for _q in PREMISES_DATA.get("diagram", {}).get("T3", {}).get("qs", []):
     _Q_TAGS.setdefault(_q, []).append("T3")
 Q_TAG = {q: ",".join(ks) for q, ks in _Q_TAGS.items()}
 TEST_LABELS = {"pending": "⏳待檢驗", "loop": "🔄回圈重溫", "passed": "✅通過檢驗"}
+TESTING_VALUES = ("pending", "loop", "q17_ok", "q19_ok", "passed")
+DIFFICULTIES = ("easy", "normal", "hard")
 PERSONAS = {
     "moralist": {"label": "阿明（覺得自己係好人，靠做好事上天堂）", "premises": ["P0"]},
     "atheist": {"label": "阿傑（無神論者，唔信有神，信科學同大爆炸）", "premises": []},
@@ -245,6 +248,23 @@ def catalog():
         },
         "objections": {r: f"[{v['tag']}] {v['text']}" for r, v in rebs.items()},
     }
+
+
+def schemas() -> dict:
+    raw = json.loads(SCHEMAS_JSON_PATH.read_text(encoding="utf-8"))
+    qs, rebs = parse_questions_md()
+    premises, questions, objections = list(PREMISES), list(qs), list(rebs)
+    tj = raw["turn_judgment"]["properties"]
+    tj["asked"]["items"]["enum"] = questions
+    tj["flip"]["items"]["enum"] = premises
+    tj["unflip"]["items"]["enum"] = premises
+    tj["objection"] = {
+        "anyOf": [{"type": "string", "enum": objections}, {"type": "null"}]
+    }
+    pc = raw["persona_card"]["properties"]
+    pc["premises"]["items"]["enum"] = premises
+    pc["objections"]["items"]["enum"] = objections
+    return raw
 
 
 def init(
@@ -483,7 +503,7 @@ def main():
     t.add_argument("--stage-attempt", type=int, choices=[1, 2, 3, 4], default=None)
     t.add_argument(
         "--testing",
-        choices=["pending", "loop", "q17_ok", "q19_ok", "passed"],
+        choices=list(TESTING_VALUES),
         default=None,
     )
     t.add_argument("--coach", choices=coach, default=None)

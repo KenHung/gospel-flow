@@ -192,12 +192,21 @@ def test_conclusions_catalog_and_shared_refs():
     assert {"Listener", "Coaching", "Persona"} <= set(
         re.findall(r"^## (\w+)$", rules, re.M)
     )
-    schemas = json.loads(
-        (ss.REFERENCES_DIR / "schemas.json").read_text(encoding="utf-8")
-    )
+    schemas = ss.schemas()
     assert {"turn_judgment", "persona_card", "dynamic_hint"} <= set(schemas)
     qs, rebs = ss.parse_questions_md()
     assert rebs
+    tj = schemas["turn_judgment"]["properties"]
+    pc = schemas["persona_card"]["properties"]
+    assert tj["flip"]["items"]["enum"] == list(ss.PREMISES)
+    assert tj["unflip"]["items"]["enum"] == list(ss.PREMISES)
+    assert pc["premises"]["items"]["enum"] == list(ss.PREMISES)
+    assert tj["asked"]["items"]["enum"] == list(qs)
+    assert tj["objection"]["anyOf"][0]["enum"] == list(rebs)
+    assert pc["objections"]["items"]["enum"] == list(rebs)
+    assert tj["testing"]["anyOf"][0]["enum"] == list(ss.TESTING_VALUES)
+    assert tj["stage_attempt"]["anyOf"][0]["enum"] == [2, 4]
+    assert pc["difficulty"]["enum"] == list(ss.DIFFICULTIES)
     for sec in ("premises", "conclusions", "diagram"):
         for node, entry in ss.PREMISES_DATA[sec].items():
             for qid in entry.get("qs", []):

@@ -19,7 +19,7 @@ sys.path.insert(0, str(SKILL / "scripts"))
 import sim_state as ss  # noqa: E402
 
 REF = SKILL / "references"
-SCHEMAS = json.loads((REF / "schemas.json").read_text(encoding="utf-8"))
+SCHEMAS = ss.schemas()
 RULES = {
     m[1]: m[2].strip()
     for m in re.finditer(
@@ -101,7 +101,7 @@ def build_persona(text: str, difficulty: str) -> dict:
     ]
     card["difficulty"] = (
         difficulty
-        if difficulty in ("easy", "normal", "hard")
+        if difficulty in ss.DIFFICULTIES
         else card.get("difficulty", "normal")
     )
     return card
