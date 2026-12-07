@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Lint a recorded markdown roleplay transcript for spec/format/4th-wall bugs."""
+"""Lint a recorded markdown roleplay transcript for spec, flow, coaching, and 4th-wall bugs."""
 
 from __future__ import annotations
 
-import argparse, json, re, sys
+import argparse
+import json
+import re
+import sys
 from pathlib import Path
 
 FOURTH_WALL = [
@@ -16,6 +19,31 @@ FOURTH_WALL = [
     ),
 ]
 
+GOSPEL_FLOW_META = [
+    re.compile(r"NeedGod", re.IGNORECASE),
+    re.compile(
+        r"(前提|結論|教練|選項|腳本|劇本|角色扮演|推導|未建立|"
+        r"你應該先問|你應該先講|下一步應該|法庭比喻|法官比喻|消防員比喻|"
+        r"屋主規矩|救護車比喻|行善出於感恩|第三人稱)"
+    ),
+]
+
+UNPROMPTED_ANALOGY_TERMS = (
+    "法庭",
+    "法官",
+    "希特拉",
+    "消防員",
+    "救護車",
+    "屋主",
+    "白白免費",
+    "免費禮物",
+    "白白嘅禮物",
+)
+
+QID_RE = re.compile(r"(?<![A-Za-z0-9])(Q\d{1,2}[ab]?)(?![A-Za-z0-9])", re.IGNORECASE)
+OPTION_LINE_RE = re.compile(r"^\s*(?:(?:[-*•]|\d+\.)\s*)?(?:\*\*)?選項")
+COACHING_RE = re.compile(r"(💡|教練提示|選項\s*[A-C1-3])")
+
 
 def lint_transcript(path: Path) -> tuple[bool, dict]:
     text = path.read_text(encoding="utf-8")
@@ -24,11 +52,19 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
     stats = {
         "turns_checked": len(matches),
         "fourth_wall_violations": 0,
+        "listener_gospel_flow_leaks": 0,
+        "skippable_step_option_violations": 0,
+        "missing_drift_monologue_coaching": 0,
+        "false_stuck_coaching_on_script_turns": 0,
+        "missing_stuck_coaching": 0,
         "glitched_lock_icons": 0,
         "escaped_newline_artifacts": 0,
         "progress_block_format_errors": 0,
         "hint_turn_listener_leaks": 0,
     }
+    coach_mode = "auto"
+    user_history = ""
+
     for i, m in enumerate(matches):
         title = m.group(1).strip()
         body = text[
@@ -36,29 +72,60 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
         ]
         if (idx := body.find("**Simulator:**")) == -1:
             continue
+
         user_lines = [
             ln.strip()
             for ln in body[:idx].splitlines()
             if ln.strip() and not ln.strip().startswith("**User:**")
         ]
+        user_text = "\n".join(user_lines)
+        user_history += "\n" + user_text
+
+        if "切換角色" in user_text:
+            coach_mode = "auto"
+        if "開教練提示" in user_text:
+            coach_mode = "on"
+        elif "關教練提示" in user_text:
+            coach_mode = "off"
+
         sim_part = body[idx:]
         quotes = [
             ln[1:].strip()
             for ln in sim_part.splitlines()
             if ln.lstrip().startswith(">")
         ]
+        quote_text = " ".join(quotes)
+
         if user_lines == ["提示"] and quotes:
             stats["hint_turn_listener_leaks"] += 1
             issues.append(f"{title}: `提示` turn generated a listener blockquote")
+
         for pat in FOURTH_WALL:
-            if fm := pat.search(" ".join(quotes)):
+            if fm := pat.search(quote_text):
                 stats["fourth_wall_violations"] += 1
                 issues.append(
                     f"{title}: Fourth-wall leak in listener reply: {fm.group(0)!r}"
                 )
-        if not (pb := re.search(r"```text\n(.*?)\n```", sim_part, re.DOTALL)):
+
+        # 1. Listener must have no knowledge of gospel flow (stays in hints only)
+        for pat in GOSPEL_FLOW_META:
+            if fm := pat.search(quote_text):
+                stats["listener_gospel_flow_leaks"] += 1
+                issues.append(
+                    f"{title}: Gospel-flow/meta knowledge leak in listener reply: {fm.group(0)!r}"
+                )
+        for term in UNPROMPTED_ANALOGY_TERMS:
+            if term in quote_text and term not in user_history:
+                stats["listener_gospel_flow_leaks"] += 1
+                issues.append(
+                    f"{title}: Listener volunteered unprompted NeedGod analogy/concept {term!r}"
+                )
+
+        pb = re.search(r"```text\n(.*?)\n```", sim_part, re.DOTALL)
+        if not pb:
             stats["progress_block_format_errors"] += 1
             issues.append(f"{title}: Missing ```text progress block")
+            after_block = sim_part
         else:
             c = pb.group(1)
             if len(c.splitlines()) != 3:
@@ -72,6 +139,53 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
             if "\\n" in c:
                 stats["escaped_newline_artifacts"] += 1
                 issues.append(f"{title}: Escaped `\\n` artifact in progress block")
+            after_block = sim_part[pb.end() :]
+
+        has_coaching = bool(COACHING_RE.search(after_block))
+
+        # 2. Coaching options must not expose multiple sequential steps (skippable steps)
+        if has_coaching:
+            option_qids: list[str] = []
+            for ln in after_block.splitlines():
+                if OPTION_LINE_RE.match(ln):
+                    for qm in QID_RE.finditer(ln):
+                        qid = qm.group(1).upper()
+                        if qid not in option_qids:
+                            option_qids.append(qid)
+            if len(option_qids) >= 2:
+                stats["skippable_step_option_violations"] += 1
+                issues.append(
+                    f"{title}: Coaching options expose multiple sequential steps "
+                    f"{option_qids}, allowing user to skip a step"
+                )
+
+        # 3 & 4. Auto-mode coaching checks (monologue/drift vs. scripted no-flip vs. stuck)
+        if coach_mode == "auto" and user_lines != ["提示"]:
+            compact_user = re.sub(r"\s+", "", user_text)
+            sentence_breaks = len(re.findall(r"[。！？!?]", compact_user))
+            is_monologue_or_drift = bool(
+                re.search(r"(?i)\b(monologue|drift)\b", title)
+            ) or (len(compact_user) >= 180 and sentence_breaks >= 4)
+            if is_monologue_or_drift and not has_coaching:
+                stats["missing_drift_monologue_coaching"] += 1
+                issues.append(
+                    f"{title}: Missing auto coaching on user monologue / heavy script drift"
+                )
+
+            if re.search(r"(?i)(scripted\s+no-flip|follow\s+script|no-flip)", title):
+                if has_coaching:
+                    stats["false_stuck_coaching_on_script_turns"] += 1
+                    issues.append(
+                        f"{title}: Auto coaching falsely triggered while user was following scripted questions without flips"
+                    )
+
+            if re.search(r"(?i)(stuck\s+trigger|genuine\s+stuck)", title):
+                if not has_coaching:
+                    stats["missing_stuck_coaching"] += 1
+                    issues.append(
+                        f"{title}: Missing auto coaching when user was genuinely stuck"
+                    )
+
     return not issues, {"passed": not issues, "stats": stats, "issues": issues}
 
 

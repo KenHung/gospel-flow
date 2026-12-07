@@ -1,6 +1,7 @@
 """Unit tests for sim_state.py, CLI formats, and shared skill references."""
 
 import importlib.util
+import inspect
 import json
 import re
 import subprocess
@@ -201,3 +202,106 @@ def test_conclusions_catalog_and_shared_refs():
         for node, entry in ss.PREMISES_DATA[sec].items():
             for qid in entry.get("qs", []):
                 assert qid in qs, f"{sec}.{node} references unknown {qid}"
+
+
+def test_reply_lint_blocks_gospel_flow_knowledge(state):
+    """Listener must have zero knowledge of gospel flow/stages/analogies; that belongs in hints."""
+    ss.init(state)
+    flow_leaks = [
+        "我哋仲喺律法階段，你唔可以跳關",
+        "你係咪跟緊 NeedGod 福音流程？下一步應該用法庭比喻先",
+        "你仲未建立前提，咁樣唔可以推導去福音",
+    ]
+    for reply in flow_leaks:
+        warnings = ss.turn(state, check_reply=reply)["reply_lint_warnings"]
+        assert warnings, f"Expected reply lint warning for gospel-flow leak: {reply!r}"
+    clean = ss.turn(
+        state, check_reply="我都唔明你講乜，我覺得自己平時都有幫人，算係好人囉"
+    )["reply_lint_warnings"]
+    assert clean == []
+
+
+def test_coaching_options_do_not_expose_skippable_steps(state):
+    """Showing next 2 steps in coaching note is fine, but options must not offer skippable later steps."""
+    qs_all, _ = ss.parse_questions_md()
+    cases = [
+        ("P1a", None, ["Q2"]),
+        ("P2a", LAW_DONE, ["Q10"]),
+        ("testing_q17", ALL, []),
+    ]
+    for focus, preset, asked in cases:
+        ss.init(state, preset=preset, coach="on")
+        for q in asked:
+            ss.turn(state, asked=q)
+        out = ss.turn(state, hint=True)
+        c = out["coaching"]
+        assert c["focus"] == focus
+        seq = ss.focus_sequence(focus, qs_all)
+        expected_next = next(q for q in seq if q not in asked)
+        q_opts = [o for o in c["options"] if o["kind"] == "question"]
+        assert len(q_opts) <= 1, (
+            f"Focus {focus} exposed multiple sequential question options "
+            f"{[o['id'] for o in q_opts]}, letting the user skip {expected_next}"
+        )
+        if q_opts:
+            assert q_opts[0]["id"] == expected_next
+
+
+def test_coaching_triggers_on_monologue_or_heavy_drift(state):
+    """Auto mode must be able to trigger hints when user monologues or drifts far off-script."""
+    params = set(inspect.signature(ss.turn).parameters)
+    drift_params = {"drift", "monologue", "off_script", "user_text", "user_message"}
+    matched = params & drift_params
+    assert matched, (
+        "sim_state.turn lacks a drift/monologue trigger parameter "
+        f"(checked {sorted(drift_params)}; available: {sorted(params)})"
+    )
+    ss.init(state, coach="auto")
+    param = next(iter(sorted(matched)))
+    val = (
+        "我覺得香港人生活好忙，平時返工已經好大壓力，其實教會歷史都好長，"
+        "大家都要學識點樣對人好啲，唔好成日咁計較，人生好短暫要珍惜眼前人。"
+        if param in {"user_text", "user_message"}
+        else True
+    )
+    out = ss.turn(state, **{param: val})
+    assert out["show_coaching"] is True, (
+        f"Expected auto coaching to trigger on heavy drift/monologue via {param!r}"
+    )
+
+
+def test_stuck_vs_following_script_without_flips(state):
+    """Following scripted questions step-by-step without flipping a premise yet is NOT stuck."""
+    ss.init(state, coach="auto", coach_after=2)
+    # 4 consecutive Law turns following Q2 -> Q3 -> Q4 -> Q5 with zero flips: must NOT be stuck
+    for q in ("Q2", "Q3", "Q4", "Q5"):
+        out = ss.turn(state, asked=q)
+        assert not out["premises"]["P1a"]
+        assert out["stuck_turns"] == 0, f"Scripted step {q} falsely incremented stuck_turns"
+        assert out["show_coaching"] is False, f"Scripted step {q} falsely triggered auto coaching"
+
+    # 4 consecutive Gospel turns following Q10 -> Q11 -> Q12 -> Q13 with zero flips: must NOT be stuck
+    ss.init(state, preset=LAW_DONE, coach="auto", coach_after=2)
+    for q in ("Q10", "Q11", "Q12", "Q13"):
+        out = ss.turn(state, asked=q)
+        assert not out["premises"]["P2a"]
+        assert out["stuck_turns"] == 0, f"Scripted step {q} falsely incremented stuck_turns"
+        assert out["show_coaching"] is False, f"Scripted step {q} falsely triggered auto coaching"
+
+    # Repeating the same already-asked question with no flip IS genuinely stuck
+    ss.init(state, coach="auto", coach_after=2)
+    ss.turn(state, asked="Q2")
+    r1 = ss.turn(state, asked="Q2")
+    r2 = ss.turn(state, asked="Q2")
+    assert r1["stuck_turns"] == 1 and r1["show_coaching"] is False
+    assert r2["stuck_turns"] == 2 and r2["show_coaching"] is True
+    assert r2["coaching"]["reason"] == "stuck"
+
+    # Consecutive non-scripted stalled turns with no flip ARE genuinely stuck
+    ss.init(state, coach="auto", coach_after=2)
+    ss.turn(state, asked="Q2")
+    s1 = ss.turn(state)
+    s2 = ss.turn(state)
+    assert s1["stuck_turns"] == 1 and s1["show_coaching"] is False
+    assert s2["stuck_turns"] == 2 and s2["show_coaching"] is True
+    assert s2["coaching"]["reason"] == "stuck"
