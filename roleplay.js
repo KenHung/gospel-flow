@@ -15,11 +15,46 @@
 
   let snap = null, busy = false, fresh = [];
 
+  const USER_KEY = "needgod_user_id";
+  const SESSION_KEY = "needgod_session_id";
+  const isLocalHost = ["127.0.0.1", "localhost", ""].includes(window.location.hostname);
+  const queryApi = new URLSearchParams(window.location.search).get("api");
+  const metaApi = (document.querySelector('meta[name="needgod-api-base"]')?.getAttribute("content") || "").trim();
+  const API_BASE = (queryApi !== null ? queryApi : (isLocalHost ? "" : metaApi)).replace(/\/+$/, "");
+
+  function makeId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID().replace(/-/g, "");
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+  function getUserId() {
+    try {
+      let id = localStorage.getItem(USER_KEY);
+      if (!id) { id = makeId(); localStorage.setItem(USER_KEY, id); }
+      return id;
+    } catch (_) { return "anonymous"; }
+  }
+  function getSessionId() {
+    try { return localStorage.getItem(SESSION_KEY) || ""; } catch (_) { return ""; }
+  }
+  function setSessionId(sid) {
+    try { if (sid) localStorage.setItem(SESSION_KEY, sid); else localStorage.removeItem(SESSION_KEY); } catch (_) {}
+  }
+
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   async function api(path, body) {
-    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-    const j = await r.json();
-    if (!r.ok) { const e = new Error(j.error || r.status); e.code = r.status; throw e; }
+    const isApi = path.startsWith("/api/");
+    const url = isApi ? (API_BASE + path) : path;
+    const headers = {};
+    if (isApi) {
+      headers["X-User-Id"] = getUserId();
+      const sid = getSessionId();
+      if (sid) headers["X-Session-Id"] = sid;
+    }
+    const opts = body ? { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) } : (isApi ? { headers } : {});
+    const r = await fetch(url, opts);
+    let j = {};
+    try { j = await r.json(); } catch (_) {}
+    if (!r.ok) { const e = new Error(j.error || j.detail || r.status); e.code = r.status; throw e; }
     return j;
   }
 
@@ -170,7 +205,12 @@
       if (res.debrief_ready) loadDebrief();
     } catch (e) {
       if (typing) typing.remove();
-      add("sys", "⚠ " + esc(e.message));
+      if (e.code === 404) {
+        setSessionId("");
+        add("sys", "⚠ 對話已過期或找不到紀錄，請按 <b>重新開始</b> 開始新一輪練習。");
+      } else {
+        add("sys", "⚠ " + esc(e.message));
+      }
     } finally { busy = false; $("send").disabled = false; $("input").focus(); }
   }
 
@@ -179,6 +219,7 @@
     const body = { coach: $("coachMode").value };
     if (personaJson) body.persona_json = personaJson; else body.persona = $("persona").value;
     const r = await api("/api/init", body);
+    if (r.session_id) setSessionId(r.session_id);
     add("sys", "你扮演佈道者，隨時可以按 <b>提示</b> 取得對話建議。");
     add("me", esc(r.opener), "你（開場白）");
     add("them", esc(r.opener_reply), esc(r.persona_label.split("（")[0]));
@@ -187,6 +228,31 @@
       add("sys", `🎭 自訂角色：<b>${esc(c.label)}</b><br>已信前提：${(c.premises || []).join(", ") || "無"} · 難度：${esc(DIFF_LABEL[c.difficulty] || c.difficulty || "普通")}${c.tone ? " · 語氣：" + esc(c.tone) : ""}${c.notes ? "<br>要求：" + esc(c.notes) : ""}`);
     }
     fresh = []; render(r, r);
+  }
+
+  async function restoreSession() {
+    const sid = getSessionId();
+    if (!sid) return false;
+    try {
+      const st = await api("/api/status");
+      if (!st || !Array.isArray(st.history) || !st.history.length) return false;
+      $("log").innerHTML = "";
+      add("sys", "已自動恢復你上次嘅練習進度，可以繼續對話或按 <b>重新開始</b>。");
+      const listenerName = esc((st.persona_label || "聽眾").split("（")[0]);
+      st.history.forEach((h, idx) => {
+        if (h.who === "user") add("me", esc(h.text), idx === 0 ? "你（開場白）" : "你");
+        else add("them", esc(h.text), listenerName);
+      });
+      const builtIn = ["moralist", "atheist", "agnostic", "christian"];
+      if (builtIn.includes(st.persona)) $("persona").value = st.persona;
+      else if (st.persona_card) { customCard = st.persona_card; $("persona").value = "custom"; }
+      fresh = [];
+      render(st, null);
+      return true;
+    } catch (_) {
+      setSessionId("");
+      return false;
+    }
   }
 
   async function boot() {
@@ -202,7 +268,7 @@
       ["✝️ 福音", GOSPEL_IDS, byStage(pdata.conclusions, 2)],
       ["🌱 栽培", [], byStage(pdata.conclusions, 4)],
     ];
-    await start();
+    if (!(await restoreSession())) await start();
   }
 
   function resizeInput(el) {
@@ -272,5 +338,5 @@
   const setNav = () => document.documentElement.style.setProperty("--nav-h", document.querySelector(".site-nav").offsetHeight + "px");
   setNav(); window.addEventListener("resize", setNav);
 
-  boot().catch((e) => add("sys", "⚠ 無法連接伺服器：" + esc(e.message) + "<br>請執行 <code>python3 roleplay_server.py</code>"));
+  boot().catch((e) => add("sys", "⚠ 無法連接伺服器：" + esc(e.message) + (isLocalHost ? "<br>請執行 <code>uv run python roleplay_server.py</code>" : "<br>請稍後再試或檢查網絡連線。")));
 })();

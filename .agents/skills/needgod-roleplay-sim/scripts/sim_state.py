@@ -55,7 +55,8 @@ FOURTH_WALL = [
     ),
     re.compile(r"NeedGod", re.IGNORECASE),
     re.compile(
-        r"(律法階段|福音階段|測驗階段|栽培階段|跳關|未接受測試|通過檢驗|回圈重溫)"
+        r"(律法階段|福音階段|測驗階段|栽培階段|跳關|未接受測試|通過檢驗|回圈重溫|教練提示|💡|Stage\s*[1-4]|傳道者)",
+        re.IGNORECASE,
     ),
 ]
 
@@ -267,14 +268,13 @@ def schemas() -> dict:
     return raw
 
 
-def init(
-    state: Path = DEFAULT_STATE_PATH,
+def init_state(
     persona: str = "moralist",
     persona_json: str | dict | None = None,
     preset: str | list[str] | None = None,
     coach: str = "auto",
     coach_after: int = 2,
-):
+) -> tuple[dict, dict]:
     if persona_json:
         card = (
             json.loads(persona_json)
@@ -285,6 +285,10 @@ def init(
             raise SystemExit('--persona-json must be an object with at least "label".')
         name = card.get("name", "custom")
     else:
+        if persona not in PERSONAS:
+            raise SystemExit(
+                f"Invalid persona: {persona}. Valid: {', '.join(PERSONAS)}"
+            )
         card, name = dict(PERSONAS[persona]), persona
     initial = split_ids(
         preset if preset is not None else card.get("premises", []),
@@ -310,19 +314,38 @@ def init(
         "stuck_turns": 0,
     }
     s["last_focus"] = focus_key(s)
-    save(state, s)
     show = coach == "on"
-    return {
+    out = {
         **view(s),
         "default_opener": DEFAULT_OPENER,
         "advance_listener": True,
         "show_coaching": show,
         "coaching": build_coaching(s, reason="coach_on") if show else None,
     }
+    return s, out
 
 
-def turn(
+def init(
     state: Path = DEFAULT_STATE_PATH,
+    persona: str = "moralist",
+    persona_json: str | dict | None = None,
+    preset: str | list[str] | None = None,
+    coach: str = "auto",
+    coach_after: int = 2,
+):
+    s, out = init_state(
+        persona=persona,
+        persona_json=persona_json,
+        preset=preset,
+        coach=coach,
+        coach_after=coach_after,
+    )
+    save(state, s)
+    return out
+
+
+def apply_turn(
+    state_dict: dict,
     asked="",
     flip="",
     unflip="",
@@ -335,8 +358,8 @@ def turn(
     coach: str | None = None,
     hint: bool = False,
     check_reply: str | None = None,
-):
-    s = load(state)
+) -> tuple[dict, dict]:
+    s = json.loads(json.dumps(state_dict))
     qs, rebs = parse_questions_md()
     asked_now = split_ids(asked, list(qs), "question ID (see `catalog`)")
     if objection:
@@ -344,8 +367,7 @@ def turn(
     if coach:
         s["coach_mode"] = coach
     if hint:
-        save(state, s)
-        return {
+        return s, {
             **view(s),
             "advance_listener": False,
             "guardrail": None,
@@ -390,7 +412,7 @@ def turn(
             s["testing_status"] = "pending"
     if testing in ("loop", "pending"):
         s["testing_status"] = testing
-    elif testing and conclusions(s)["T2b"]:
+    elif testing and conclusions(s)["T2b"] and guardrail != "stage3_to_4":
         s["q17_passed"] = s["q17_passed"] or testing in ("q17_ok", "passed")
         s["q19_passed"] = s["q19_passed"] or testing in ("q19_ok", "passed")
         s["testing_status"] = (
@@ -424,7 +446,6 @@ def turn(
         for pat in FOURTH_WALL
         if check_reply and (m := pat.search(check_reply))
     ]
-    save(state, s)
     coaching = (
         build_coaching(
             s, guardrail, mismatch, drift, reason="stuck" if stuck else "coach_on"
@@ -432,7 +453,7 @@ def turn(
         if show
         else None
     )
-    return {
+    return s, {
         **view(s, flipped, derived),
         "advance_listener": True,
         "guardrail": guardrail,
@@ -447,9 +468,47 @@ def turn(
     }
 
 
-def status(state: Path = DEFAULT_STATE_PATH):
+def turn(
+    state: Path = DEFAULT_STATE_PATH,
+    asked="",
+    flip="",
+    unflip="",
+    stage_attempt: int | None = None,
+    testing: str | None = None,
+    t3: bool = False,
+    objection: str | None = None,
+    mismatch: bool = False,
+    drift: bool = False,
+    coach: str | None = None,
+    hint: bool = False,
+    check_reply: str | None = None,
+):
     s = load(state)
+    new_s, out = apply_turn(
+        s,
+        asked=asked,
+        flip=flip,
+        unflip=unflip,
+        stage_attempt=stage_attempt,
+        testing=testing,
+        t3=t3,
+        objection=objection,
+        mismatch=mismatch,
+        drift=drift,
+        coach=coach,
+        hint=hint,
+        check_reply=check_reply,
+    )
+    save(state, new_s)
+    return out
+
+
+def status_view(s: dict) -> dict:
     return {**view(s), "coaching": build_coaching(s, reason="status")}
+
+
+def status(state: Path = DEFAULT_STATE_PATH):
+    return status_view(load(state))
 
 
 def format_text(cmd: str, out: dict) -> str:
