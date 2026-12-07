@@ -139,6 +139,7 @@ def do_turn(d: dict) -> dict:
         t3=bool(j.get("t3")),
         objection=j.get("objection"),
         mismatch=bool(j.get("mismatch")),
+        drift=bool(j.get("drift")),
         coach=d.get("coach"),
         check_reply=listener,
     )

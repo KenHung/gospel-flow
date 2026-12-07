@@ -1,5 +1,49 @@
 {
-  "turn_judgment": {"type": "object", "properties": {"listener": {"type": "string"}, "asked": {"type": "array", "items": {"type": "string"}}, "flip": {"type": "array", "items": {"type": "string"}}, "unflip": {"type": "array", "items": {"type": "string"}}, "objection": {"type": ["string", "null"]}, "mismatch": {"type": "boolean"}, "stage_attempt": {"type": ["integer", "null"]}, "testing": {"type": ["string", "null"]}, "t3": {"type": "boolean"}}, "required": ["listener"]},
-  "persona_card": {"type": "object", "properties": {"label": {"type": "string"}, "premises": {"type": "array", "items": {"type": "string"}}, "tone": {"type": "string"}, "difficulty": {"type": "string"}, "objections": {"type": "array", "items": {"type": "string"}}, "notes": {"type": "string"}}, "required": ["label", "premises"]},
-  "dynamic_hint": {"type": "object", "properties": {"diagnosis": {"type": "string"}, "options": {"type": "array", "items": {"type": "object", "properties": {"say": {"type": "string"}, "why": {"type": "string"}, "ref": {"type": "string"}}, "required": ["say", "why", "ref"]}}}, "required": ["diagnosis", "options"]}
+  "turn_judgment": {
+    "type": "object",
+    "properties": {
+      "listener": { "type": "string" },
+      "asked": { "type": "array", "items": { "type": "string" } },
+      "flip": { "type": "array", "items": { "type": "string" } },
+      "unflip": { "type": "array", "items": { "type": "string" } },
+      "objection": { "type": ["string", "null"] },
+      "mismatch": { "type": "boolean" },
+      "drift": { "type": "boolean" },
+      "stage_attempt": { "type": ["integer", "null"] },
+      "testing": { "type": ["string", "null"] },
+      "t3": { "type": "boolean" }
+    },
+    "required": ["listener"]
+  },
+  "persona_card": {
+    "type": "object",
+    "properties": {
+      "label": { "type": "string" },
+      "premises": { "type": "array", "items": { "type": "string" } },
+      "tone": { "type": "string" },
+      "difficulty": { "type": "string" },
+      "objections": { "type": "array", "items": { "type": "string" } },
+      "notes": { "type": "string" }
+    },
+    "required": ["label", "premises"]
+  },
+  "dynamic_hint": {
+    "type": "object",
+    "properties": {
+      "diagnosis": { "type": "string" },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "say": { "type": "string" },
+            "why": { "type": "string" },
+            "ref": { "type": "string" }
+          },
+          "required": ["say", "why", "ref"]
+        }
+      }
+    },
+    "required": ["diagnosis", "options"]
+  }
 }

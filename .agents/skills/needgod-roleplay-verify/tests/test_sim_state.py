@@ -204,25 +204,25 @@ def test_conclusions_catalog_and_shared_refs():
                 assert qid in qs, f"{sec}.{node} references unknown {qid}"
 
 
-def test_reply_lint_blocks_gospel_flow_knowledge(state):
-    """Listener must have zero knowledge of gospel flow/stages/analogies; that belongs in hints."""
+def test_reply_lint_blocks_hard_fourth_wall_tokens(state):
+    """Hard deterministic 4th-wall tokens must be flagged; semantic flow ignorance is checked by LLM judge."""
     ss.init(state)
-    flow_leaks = [
+    hard_leaks = [
         "我哋仲喺律法階段，你唔可以跳關",
-        "你係咪跟緊 NeedGod 福音流程？下一步應該用法庭比喻先",
-        "你仲未建立前提，咁樣唔可以推導去福音",
+        "你係咪跟緊 NeedGod 講到 Q17？",
+        "未通過檢驗就要回圈重溫",
     ]
-    for reply in flow_leaks:
+    for reply in hard_leaks:
         warnings = ss.turn(state, check_reply=reply)["reply_lint_warnings"]
-        assert warnings, f"Expected reply lint warning for gospel-flow leak: {reply!r}"
+        assert warnings, f"Expected reply lint warning for hard 4th-wall token: {reply!r}"
     clean = ss.turn(
-        state, check_reply="我都唔明你講乜，我覺得自己平時都有幫人，算係好人囉"
+        state, check_reply="我都唔明你講乜，我覺得自己平時都有幫人，神咁有愛心應該會饒恕啦"
     )["reply_lint_warnings"]
     assert clean == []
 
 
 def test_coaching_options_do_not_expose_skippable_steps(state):
-    """Showing next 2 steps in coaching note is fine, but options must not offer skippable later steps."""
+    """Showing next 2 steps in coaching note/preview is fine, but options must not offer skippable later steps."""
     qs_all, _ = ss.parse_questions_md()
     cases = [
         ("P1a", None, ["Q2"]),
@@ -237,7 +237,8 @@ def test_coaching_options_do_not_expose_skippable_steps(state):
         c = out["coaching"]
         assert c["focus"] == focus
         seq = ss.focus_sequence(focus, qs_all)
-        expected_next = next(q for q in seq if q not in asked)
+        remaining = [q for q in seq if q not in asked]
+        expected_next = remaining[0]
         q_opts = [o for o in c["options"] if o["kind"] == "question"]
         assert len(q_opts) <= 1, (
             f"Focus {focus} exposed multiple sequential question options "
@@ -245,10 +246,12 @@ def test_coaching_options_do_not_expose_skippable_steps(state):
         )
         if q_opts:
             assert q_opts[0]["id"] == expected_next
+        if len(remaining) >= 2 and "next_steps" in c:
+            assert [s["id"] for s in c["next_steps"]] == remaining[:2]
 
 
 def test_coaching_triggers_on_monologue_or_heavy_drift(state):
-    """Auto mode must be able to trigger hints when user monologues or drifts far off-script."""
+    """Auto mode must trigger hints immediately when user monologues or drifts far off-script."""
     params = set(inspect.signature(ss.turn).parameters)
     drift_params = {"drift", "monologue", "off_script", "user_text", "user_message"}
     matched = params & drift_params
@@ -268,6 +271,11 @@ def test_coaching_triggers_on_monologue_or_heavy_drift(state):
     assert out["show_coaching"] is True, (
         f"Expected auto coaching to trigger on heavy drift/monologue via {param!r}"
     )
+    assert out["coaching"]["reason"] == "drift"
+    # Even if a monologue tangentially touches a scripted question, drift still shows coaching
+    ss.init(state, coach="auto")
+    out2 = ss.turn(state, asked="Q2", **{param: val})
+    assert out2["show_coaching"] is True and out2["coaching"]["reason"] == "drift"
 
 
 def test_stuck_vs_following_script_without_flips(state):

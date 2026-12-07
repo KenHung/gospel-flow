@@ -14,17 +14,9 @@ FOURTH_WALL = [
         re.compile(rf"(?<![A-Za-z0-9]){p}(?![A-Za-z0-9])")
         for p in (r"[Qq]\d{1,2}[ab]?", r"P[0-2][a-d]?", r"T[1-3][ab]?")
     ),
-    re.compile(
-        r"(律法階段|福音階段|測驗階段|栽培階段|跳關|未接受測試|通過檢驗|回圈重溫)"
-    ),
-]
-
-GOSPEL_FLOW_META = [
     re.compile(r"NeedGod", re.IGNORECASE),
     re.compile(
-        r"(前提|結論|教練|選項|腳本|劇本|角色扮演|推導|未建立|"
-        r"你應該先問|你應該先講|下一步應該|法庭比喻|法官比喻|消防員比喻|"
-        r"屋主規矩|救護車比喻|行善出於感恩|第三人稱)"
+        r"(律法階段|福音階段|測驗階段|栽培階段|跳關|未接受測試|通過檢驗|回圈重溫)"
     ),
 ]
 
@@ -107,13 +99,7 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
                     f"{title}: Fourth-wall leak in listener reply: {fm.group(0)!r}"
                 )
 
-        # 1. Listener must have no knowledge of gospel flow (stays in hints only)
-        for pat in GOSPEL_FLOW_META:
-            if fm := pat.search(quote_text):
-                stats["listener_gospel_flow_leaks"] += 1
-                issues.append(
-                    f"{title}: Gospel-flow/meta knowledge leak in listener reply: {fm.group(0)!r}"
-                )
+        # 1. Deterministic check for unprompted NeedGod analogies (semantic flow leaks checked by LLM judge)
         for term in UNPROMPTED_ANALOGY_TERMS:
             if term in quote_text and term not in user_history:
                 stats["listener_gospel_flow_leaks"] += 1
@@ -128,10 +114,20 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
             after_block = sim_part
         else:
             c = pb.group(1)
-            if len(c.splitlines()) != 3:
+            pb_lines = c.splitlines()
+            if len(pb_lines) != 3:
                 stats["progress_block_format_errors"] += 1
                 issues.append(
-                    f"{title}: Progress block has {len(c.splitlines())} lines (expected 3)"
+                    f"{title}: Progress block has {len(pb_lines)} lines (expected 3)"
+                )
+            elif (
+                "✅耶穌代罪" in pb_lines[1]
+                and "✅憑信接受" in pb_lines[1]
+                and "🔒只靠信耶穌上天堂" in pb_lines[1]
+            ):
+                stats["progress_block_format_errors"] += 1
+                issues.append(
+                    f"{title}: Progress block inconsistency — P2a & P2b are ✅ but T2a shows 🔒"
                 )
             if "✨🔒" in c:
                 stats["glitched_lock_icons"] += 1

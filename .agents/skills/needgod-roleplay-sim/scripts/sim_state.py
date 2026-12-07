@@ -46,8 +46,14 @@ PERSONAS = {
 }
 FOCUS_TAG = {"testing_q17": "檢驗 P2c", "testing_q19": "檢驗 T2b", "T3": "T3"}
 FOURTH_WALL = [
-    re.compile(rf"(?<![A-Za-z0-9]){p}(?![A-Za-z0-9])")
-    for p in (r"[Qq]\d{1,2}[ab]?", r"P[0-2][a-d]?", r"T[1-3][ab]?")
+    *(
+        re.compile(rf"(?<![A-Za-z0-9]){p}(?![A-Za-z0-9])")
+        for p in (r"[Qq]\d{1,2}[ab]?", r"P[0-2][a-d]?", r"T[1-3][ab]?")
+    ),
+    re.compile(r"NeedGod", re.IGNORECASE),
+    re.compile(
+        r"(律法階段|福音階段|測驗階段|栽培階段|跳關|未接受測試|通過檢驗|回圈重溫)"
+    ),
 ]
 
 
@@ -142,13 +148,17 @@ def view(s, flipped=(), derived=()):
     }
 
 
-def build_coaching(s, guardrail=None, mismatch=False, reason=None):
+def build_coaching(s, guardrail=None, mismatch=False, drift=False, reason=None):
     qs_all, rebs = parse_questions_md()
     focus = focus_key(s)
     why = (
         f"guardrail_{guardrail}"
         if guardrail
-        else "mismatch" if mismatch else reason or "coach_on"
+        else "mismatch"
+        if mismatch
+        else "drift"
+        if drift
+        else reason or "coach_on"
     )
     if focus == "done":
         return {
@@ -156,17 +166,24 @@ def build_coaching(s, guardrail=None, mismatch=False, reason=None):
             "focus": "done",
             "note": "已完成全部階段（T3 已建立），可以進行 3 點總結（Debrief）。",
             "objection": None,
+            "next_steps": [],
             "options": [],
         }
     seq = focus_sequence(focus, qs_all)
     qs = [q for q in seq if q not in set(s["asked"])] or seq[-1:]
+    next_steps = [{"id": q, "text": qs_all[q]["text"]} for q in qs[:2]]
+    step_preview = (
+        f"`{qs[0]}`（其後再接 `{qs[1]}`）" if len(qs) >= 2 else f"`{qs[0]}`"
+    )
     note = {
-        "stage1_to_2": f"尚未建立 `{focus}` 及推導 `T1`（應下地獄、無法自救），不宜過早跳入福音；請先回到 `{qs[0]}`。",
-        "stage3_to_4": f"尚未完成 III. 測驗（需同時確認 Q17 第三人稱「因為耶穌」及 Q19 100% 把握），不宜過早進入栽培；請先回到 `{qs[0]}`。",
+        "stage1_to_2": f"尚未建立 `{focus}` 及推導 `T1`（應下地獄、無法自救），不宜過早跳入福音；請先回到 {step_preview}。",
+        "stage3_to_4": f"尚未完成 III. 測驗（需同時確認 Q17 第三人稱「因為耶穌」及 Q19 100% 把握），不宜過早進入栽培；請先回到 {step_preview}。",
     }.get(guardrail) or (
-        f"所用比喻未對應對方嘅異議，目前焦點為 `{focus}`；建議改用對應應對，或按順序推進 `{qs[0]}`。"
+        f"所用比喻未對應對方嘅異議，目前焦點為 `{focus}`；建議改用對應應對，或按順序先推進 {step_preview}。"
         if mismatch
-        else f"目前焦點為 `{focus}`，建議按順序推進 `{qs[0]}`。"
+        else f"剛才傳道者長篇說教或大幅偏離腳本，容易令對方失焦；目前焦點為 `{focus}`，建議改用簡短單一問題拉返去 {step_preview}。"
+        if drift
+        else f"目前焦點為 `{focus}`，建議按順序先推進 {step_preview}。"
     )
     obj, tag = s["objection"], FOCUS_TAG.get(focus, focus)
     reb_id = (
@@ -176,7 +193,7 @@ def build_coaching(s, guardrail=None, mismatch=False, reason=None):
     )
     opts = [
         {"id": q, "kind": "question", "label": q, "text": qs_all[q]["text"]}
-        for q in qs[: (2 if reb_id else 3)]
+        for q in qs[:1]
     ]
     if reb_id:
         opts.append(
@@ -192,6 +209,7 @@ def build_coaching(s, guardrail=None, mismatch=False, reason=None):
         "focus": focus,
         "note": note,
         "objection": obj,
+        "next_steps": next_steps,
         "options": opts,
     }
 
@@ -293,6 +311,7 @@ def turn(
     t3: bool = False,
     objection: str | None = None,
     mismatch: bool = False,
+    drift: bool = False,
     coach: str | None = None,
     hint: bool = False,
     check_reply: str | None = None,
@@ -311,6 +330,7 @@ def turn(
             "advance_listener": False,
             "guardrail": None,
             "mismatch": False,
+            "drift": False,
             "show_coaching": True,
             "debrief_ready": False,
             "newly_flipped": [],
@@ -377,7 +397,7 @@ def turn(
 
     mode, stuck = s["coach_mode"], s["stuck_turns"] >= s["coach_after"]
     show = mode == "on" or (
-        mode == "auto" and (guardrail is not None or mismatch or stuck)
+        mode == "auto" and (guardrail is not None or mismatch or drift or stuck)
     )
     warnings = [
         f"Fourth-wall violation detected in listener reply: {m.group(0)!r}"
@@ -386,7 +406,9 @@ def turn(
     ]
     save(state, s)
     coaching = (
-        build_coaching(s, guardrail, mismatch, reason="stuck" if stuck else "coach_on")
+        build_coaching(
+            s, guardrail, mismatch, drift, reason="stuck" if stuck else "coach_on"
+        )
         if show
         else None
     )
@@ -395,6 +417,7 @@ def turn(
         "advance_listener": True,
         "guardrail": guardrail,
         "mismatch": bool(mismatch),
+        "drift": bool(drift),
         "show_coaching": show,
         "debrief_ready": "T3" in derived,
         "newly_flipped": [k for k in PREMISES if k in flipped],
@@ -466,7 +489,7 @@ def main():
     t.add_argument("--coach", choices=coach, default=None)
     for flag in ("--objection", "--check-reply"):
         t.add_argument(flag, default=None)
-    for flag in ("--t3", "--mismatch", "--hint"):
+    for flag in ("--t3", "--mismatch", "--drift", "--hint"):
         t.add_argument(flag, action="store_true")
     kw = vars(ap.parse_args())
     cmd, fmt = kw.pop("cmd"), kw.pop("format")
