@@ -52,3 +52,17 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
    - **Naturalness**: HK Cantonese, asymmetric length, Q14/Q19/Q24 hesitation, zero 4th-wall leaks, and **listener gospel-flow ignorance** (listener has zero knowledge of NeedGod stages/script/analogies; all gospel-flow knowledge stays strictly inside coaching hints).
    - **NeedGod Flow**: Q1–Q34 order, grounded dynamic coaching with valid ref IDs, **no skippable sequential steps in selectable options** (showing the next 2 steps as a preview in coaching diagnosis/note text is fine, but putting them as sibling options lets the user skip a step), **hints trigger on heavy monologue / script drift**, **stuck vs. following-script criteria** (following scripted questions step-by-step may not flip a premise each turn and must NOT be treated as stuck; only stalling/repeating/unanswered loops count as stuck), no premature flips, and Q17+Q19 dual-gate.
    - **Spec Compliance**: exact 3-line block, zero `✨🔒`/`\n`, `auto`/`on`/`off`/`提示`, 3-line skip path, 3-point debrief.
+
+## 4. Web App Playwright Verification (Frontend + Live E2E)
+
+Verify `roleplay.html` + `roleplay.js` + `roleplay_server.py` with Playwright and optional video evidence (`--video-dir`):
+
+1. **Deterministic UI suite** (mocked `/api/*`, 0 LLM calls):
+   ```bash
+   uv run --no-project --with playwright python3 scripts/test_web_ui.py --url http://127.0.0.1:8000 --video-dir /tmp/rp_videos
+   ```
+2. **Live E2E browser run** (against running `python3 roleplay_server.py`, exports transcript for `check_transcript.py`):
+   ```bash
+   uv run --no-project --with playwright python3 scripts/verify_web_e2e.py --url http://127.0.0.1:8000 --video-dir /tmp/rp_videos --transcript /tmp/rp_web_transcript.md
+   python3 scripts/check_transcript.py --transcript /tmp/rp_web_transcript.md
+   ```

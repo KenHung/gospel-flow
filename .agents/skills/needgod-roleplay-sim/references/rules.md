@@ -31,3 +31,11 @@ Convert a free-text listener description into a `persona_card` JSON for `init --
 - `label` *(required)*: short Cantonese name + one-line description (e.g. `"阿玲（佛教徒，語氣溫和）"`).
 - `premises` *(required)*: conservative list of premises already genuinely held from `references/premises.json` (atheist/agnostic: `[]`; moralist/theist: `["P0"]`; never preset Law/Gospel for childhood-baptism agnostics; self-professed Christian may preset all `P0`–`P2c`).
 - `tone`: short Cantonese tone; `difficulty`: `"easy"|"normal"|"hard"`; `objections`: up to 3 catalog objection IDs; `notes`: extra user requirements (style, habits, reply length).
+
+## Debrief
+
+Give a concise 3-point debrief in Cantonese (Traditional Chinese) reviewing the completed (or ended) NeedGod evangelism roleplay:
+
+- `best_analogies`: highlight the strongest analogies or questions the evangelist used (or note what to try next if ended early).
+- `guardrail_notes`: note any guardrail triggers, skipped/stalled moments, or phrasing to watch out for (or confirm smooth progression if none).
+- `real_life_tip`: give one concrete, practical street-evangelism tip the user can apply next time.

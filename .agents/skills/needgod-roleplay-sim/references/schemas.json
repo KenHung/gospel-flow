@@ -58,5 +58,21 @@
       }
     },
     "required": ["diagnosis", "options"]
+  },
+  "debrief": {
+    "type": "object",
+    "properties": {
+      "best_analogies": { "type": "string" },
+      "guardrail_notes": { "type": "string" },
+      "real_life_tip": { "type": "string" }
+    },
+    "required": ["best_analogies", "guardrail_notes", "real_life_tip"]
+  },
+  "rewrite_reply": {
+    "type": "object",
+    "properties": {
+      "listener": { "type": "string" }
+    },
+    "required": ["listener"]
   }
 }

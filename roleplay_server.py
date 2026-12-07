@@ -77,7 +77,7 @@ def llm_judge(user_text: str) -> dict:
         f"Premises: {json.dumps(st['premises'])} | Conclusions: {json.dumps(st['conclusions'])}\n"
         f"Testing: {st['testing']} (q17={st['q17_passed']}, q19={st['q19_passed']}) | Focus: {st['focus']}\n"
         f"Questions: {json.dumps(cat['questions'], ensure_ascii=False)}\n"
-        f"Objections: {json.dumps(list(cat['objections']), ensure_ascii=False)}"
+        f"Objections: {json.dumps(cat['objections'], ensure_ascii=False)}"
     )
     return llm(
         sp,
@@ -123,6 +123,37 @@ def dynamic_hint(coaching_ctx: dict | None) -> dict:
     )
 
 
+def rewrite_listener(user_text: str, draft: str, warnings: list[str]) -> str:
+    st = ss.status(STATE)
+    sp = (
+        f"{RULES['Listener']}\n\nPersona: {st['persona_label']}\n"
+        f"Card: {json.dumps(st['persona_card'], ensure_ascii=False)}\n"
+        "Rewrite ONLY the listener reply in natural everyday Cantonese so it stays 100% in character "
+        "and removes all fourth-wall / internal terms."
+    )
+    up = (
+        f"Conversation:\n{convo_text()}\n\n傳道者: {user_text}\n\n"
+        f"Draft listener reply (violates fourth-wall lint: {'; '.join(warnings)}):\n{draft}\n\n"
+        "Return a clean rewritten listener reply as JSON."
+    )
+    return llm(sp, up, SCHEMAS["rewrite_reply"]).get("listener", draft)
+
+
+def debrief_summary() -> dict:
+    st = ss.status(STATE)
+    sp = (
+        f"{RULES['Debrief']}\n\nPersona: {st['persona_label']}\n"
+        f"Premises: {json.dumps(st['premises'])} | Conclusions: {json.dumps(st['conclusions'])}\n"
+        f"Testing: {st['testing']} (q17={st['q17_passed']}, q19={st['q19_passed']}) | Focus: {st['focus']}\n"
+        f"Asked: {json.dumps(st['asked'])}"
+    )
+    return llm(
+        sp,
+        f"Conversation:\n{convo_text()}\n\nProduce the 3-point Cantonese debrief as JSON.",
+        SCHEMAS["debrief"],
+    )
+
+
 def do_turn(d: dict) -> dict:
     text = d.get("text", "").strip()
     if d.get("hint"):
@@ -143,6 +174,15 @@ def do_turn(d: dict) -> dict:
         coach=d.get("coach"),
         check_reply=listener,
     )
+    if r.get("reply_lint_warnings") and listener:
+        cleaned = rewrite_listener(text, listener, r["reply_lint_warnings"])
+        if cleaned:
+            listener = cleaned
+            r["reply_lint_warnings"] = [
+                f"Fourth-wall violation detected in listener reply: {m.group(0)!r}"
+                for pat in ss.FOURTH_WALL
+                if (m := pat.search(listener))
+            ]
     if text:
         HISTORY.append({"who": "user", "text": text})
     HISTORY.append({"who": "listener", "text": listener})
@@ -205,6 +245,8 @@ class H(SimpleHTTPRequestHandler):
                 )
             if self.path == "/api/hint":
                 return self.send_json(dynamic_hint(d.get("coaching")))
+            if self.path == "/api/debrief":
+                return self.send_json(debrief_summary())
             if self.path == "/api/turn":
                 return self.send_json(do_turn(d))
             self.send_json({"error": "not found"}, 404)

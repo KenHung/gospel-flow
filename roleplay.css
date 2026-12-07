@@ -96,8 +96,8 @@ body:has(.rp) > main.rp { --pico-block-spacing-vertical: 0; }
 
 /* coach & guardrail */
 .rp-guard { font-size: .8rem; padding: .4rem .6rem; border-left: 3px solid var(--pico-del-color, #d33); background: color-mix(in srgb, var(--pico-del-color, #d33) 10%, transparent); border-radius: 0 8px 8px 0; margin-bottom: .5rem; }
-.opt { display: block; width: 100%; text-align: left; margin: 0 0 .35rem; padding: .5rem .7rem; min-height: 44px; font-size: .84rem; line-height: 1.45; border-radius: 10px; }
-.opt b { display: block; font-size: .7rem; opacity: .75; font-weight: 600; margin-bottom: .1rem; }
+.opt { display: block; width: 100%; text-align: left; margin: 0 0 .35rem; padding: .5rem .7rem; min-height: 44px; font-size: .84rem; line-height: 1.5; border-radius: 10px; }
+.opt b { font-weight: 600; opacity: .82; }
 
 #customDlg article { width: min(94vw, 520px); max-height: 90dvh; overflow-y: auto; }
 
@@ -137,6 +137,14 @@ body:has(.rp) > main.rp { --pico-block-spacing-vertical: 0; }
 .rp.collapsed { grid-template-columns: minmax(0, 1fr); }
 .rp.collapsed .rp-side { display: none; }
 
-.rp-diag { font-size: .82rem; margin-bottom: .5rem; padding: .4rem .6rem; border-radius: 8px; background: color-mix(in srgb, #f5b800 12%, transparent); }
-.rp-ref { margin-top: .4rem; }
-.rp-ref > summary { font-size: .75rem; font-weight: 500; color: var(--pico-muted-color); margin-bottom: .4rem; }
+.rp-diag { font-size: .84rem; line-height: 1.5; margin-bottom: .5rem; padding: .45rem .65rem; border-radius: 8px; background: color-mix(in srgb, #f5b800 12%, transparent); }
+.rp-diag strong { color: #b87400; }
+[data-theme="dark"] .rp-diag strong { color: #f5c84c; }
+
+.msg.debrief { align-self: stretch; max-width: 100%; white-space: normal; padding: .8rem .95rem;
+  border: 1px solid color-mix(in srgb, var(--rp-ok) 55%, transparent);
+  background: color-mix(in srgb, var(--rp-ok) 8%, var(--pico-card-background-color, var(--pico-background-color))); }
+.rp-debrief-title { font-size: .9rem; color: var(--rp-ok); margin-bottom: .45rem; }
+.rp-debrief-list { margin: 0; padding-left: 1.15rem; font-size: .84rem; line-height: 1.55; }
+.rp-debrief-list li { margin-bottom: .35rem; }
+.rp-debrief-list li:last-child { margin-bottom: 0; }

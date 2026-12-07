@@ -76,34 +76,46 @@
     $("beliefs").innerHTML = h;
   }
 
+  const GUARD_LABEL = {
+    stage1_to_2: "尚未完成律法階段（T1），不宜過早跳入福音",
+    stage3_to_4: "尚未通過測驗階段（Q17 及 Q19），不宜過早進入栽培",
+  };
+  const fmtOpt = (letter, meta, say) =>
+    `<button type="button" class="opt outline" data-ins="${esc(say).replace(/"/g, "&quot;")}"><b>選項 ${letter}（${esc(meta)}）</b>：「${esc(say)}」</button>`;
+
   let hintSeq = 0;
   async function loadDynamicHint(coaching, target) {
     const seq = ++hintSeq;
     try {
       const h = await api("/api/hint", { coaching });
       if (seq !== hintSeq || !target.isConnected) return;
-      target.innerHTML = `<div class="rp-diag">${esc(h.diagnosis)}</div>` + h.options.map((o) =>
-        `<button type="button" class="opt outline" data-ins="${esc(o.say).replace(/"/g, "&quot;")}"><b>${esc(o.ref || "建議")} · ${esc(o.why)}</b>${esc(o.say)}</button>`).join("");
+      const opts = (h.options || []).map((o, i) => {
+        const letter = "ABC"[i] || String(i + 1);
+        const meta = [o.ref || "建議", o.why].filter(Boolean).join(" · ");
+        return fmtOpt(letter, meta, o.say);
+      }).join("");
+      target.innerHTML = `<div class="rp-diag"><strong>💡 教練提示：</strong>${esc(h.diagnosis)}</div>${opts}`;
       $("log").scrollTop = $("log").scrollHeight;
     } catch (e) {
-      if (seq === hintSeq && target.isConnected) target.innerHTML = '<div class="rp-muted">（暫時未能生成即時建議，請參考下方參考話術）</div>';
+      if (seq !== hintSeq || !target.isConnected) return;
+      const note = esc((coaching.note || "暫時未能生成即時建議").replace(/`/g, ""));
+      const opts = (coaching.options || []).map((o, i) =>
+        fmtOpt("ABC"[i] || String(i + 1), o.label, o.text)).join("");
+      target.innerHTML = `<div class="rp-diag"><strong>💡 教練提示：</strong>${note}</div>${opts}`;
     }
   }
 
   function renderCoach(res) {
     const c = res && res.show_coaching && res.coaching;
-    if (!c) { hintSeq++; return; }
-    const staticOpts = (c.options || []).map((o, i) => {
-      const letter = "ABC"[i] || String(i + 1);
-      return `<button type="button" class="opt outline" data-ins="${esc(o.text).replace(/"/g, "&quot;")}"><b>選項 ${letter} · ${esc(o.label)}</b>${esc(o.text)}</button>`;
-    }).join("");
-    const note = esc((c.note || "").replace(/`/g, ""));
-    const guard = res && res.guardrail
-      ? `<div class="rp-guard"><i class="fa-solid fa-triangle-exclamation"></i> 跳關警示：${esc(typeof res.guardrail === "string" ? res.guardrail : JSON.stringify(res.guardrail))}</div>`
+    if (!c || res.debrief_ready || c.focus === "done") { hintSeq++; return; }
+    const guardText = res && res.guardrail
+      ? (GUARD_LABEL[res.guardrail] || (typeof res.guardrail === "string" ? res.guardrail : JSON.stringify(res.guardrail)))
       : "";
-    const html = `${guard}<div class="rp-dyn-hint"><div class="rp-muted"><i class="fa-solid fa-spinner fa-spin"></i> 正在生成建議…</div></div>` +
-      `<details class="rp-ref"><summary>📖 參考話術</summary><p class="rp-muted">${note}</p><div class="rp-ref-opts">${staticOpts}</div></details>`;
-    const box = add("hint", html, '<i class="fa-regular fa-lightbulb"></i> 提示');
+    const guard = guardText
+      ? `<div class="rp-guard"><i class="fa-solid fa-triangle-exclamation"></i> 跳關警示：${esc(guardText)}</div>`
+      : "";
+    const html = `${guard}<div class="rp-dyn-hint"><div class="rp-diag"><strong>💡 教練提示：</strong><span class="rp-muted"><i class="fa-solid fa-spinner fa-spin"></i> 正在生成建議…</span></div></div>`;
+    const box = add("hint", html);
     loadDynamicHint(c, box.querySelector(".rp-dyn-hint"));
   }
 
@@ -111,6 +123,31 @@
     snap = s;
     renderJourney(s); renderBeliefs(s); renderCoach(res);
     $("coachMode").value = s.coach_mode;
+  }
+
+  let debriefSeq = 0;
+  async function loadDebrief() {
+    const seq = ++debriefSeq;
+    const box = add(
+      "debrief",
+      '<div class="rp-debrief-title"><strong>🏁 練習總結</strong></div><div class="rp-muted"><i class="fa-solid fa-spinner fa-spin"></i> 正在整理 3 點總結…</div>'
+    );
+    try {
+      const d = await api("/api/debrief", {});
+      if (seq !== debriefSeq || !box.isConnected) return;
+      box.innerHTML =
+        '<div class="rp-debrief-title"><strong>🏁 練習總結</strong></div>' +
+        '<ul class="rp-debrief-list">' +
+        `<li><b>最佳比喻／提問：</b>${esc(d.best_analogies || "")}</li>` +
+        `<li><b>跳關／流程提醒：</b>${esc(d.guardrail_notes || "")}</li>` +
+        `<li><b>實戰貼士：</b>${esc(d.real_life_tip || "")}</li>` +
+        "</ul>";
+      $("log").scrollTop = $("log").scrollHeight;
+    } catch (e) {
+      if (seq === debriefSeq && box.isConnected) {
+        box.innerHTML = '<div class="rp-debrief-title"><strong>🏁 練習完成</strong></div><div class="rp-muted">（暫時未能生成 3 點總結，可重新開始或換個角色再試）</div>';
+      }
+    }
   }
 
   /* ---------- turn ---------- */
@@ -129,8 +166,8 @@
         if (res.reply_lint_warnings && res.reply_lint_warnings.length) chips.push("⚠ 提及內部編號：" + res.reply_lint_warnings.join(","));
         if (chips.length) m.insertAdjacentHTML("beforeend", `<div class="chips">${chips.map((c) => `<span class="chip ${c.startsWith("⚠") ? "warn" : ""}">${esc(c)}</span>`).join("")}</div>`);
       }
-      if (res.debrief_ready) add("sys", "🏁 練習完成！可以重新開始或換個角色再試。");
       render(res, res);
+      if (res.debrief_ready) loadDebrief();
     } catch (e) {
       if (typing) typing.remove();
       add("sys", "⚠ " + esc(e.message));
@@ -190,6 +227,7 @@
   });
   $("input").addEventListener("input", (e) => resizeInput(e.target));
   $("hintBtn").addEventListener("click", () => send("", true));
+  $("debriefBtn").addEventListener("click", () => { if (!busy) loadDebrief(); });
   let customCard = null;
   $("restart").addEventListener("click", () => start($("persona").value === "custom" ? customCard : null));
   $("persona").addEventListener("change", () => {
