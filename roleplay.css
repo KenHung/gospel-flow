@@ -53,12 +53,6 @@ body:has(.rp) > main.rp { --pico-block-spacing-vertical: 0; }
 .rp-composer { display: flex; gap: .5rem; align-items: stretch; margin: 0; }
 .rp-composer textarea { margin: 0; resize: none; flex: 1; min-height: 2.9rem; max-height: 8rem; }
 .rp-composer button { margin: 0; width: auto; white-space: nowrap; }
-.rp-director { border: 1px dashed var(--pico-muted-border-color); border-radius: 12px; padding: .5rem .8rem; font-size: .85rem; }
-.rp-director summary { cursor: pointer; margin: 0; }
-.rp-director textarea, .rp-director input, .rp-director select { margin-bottom: .3rem; font-size: .85rem; }
-.rp-dir-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .4rem; }
-.rp-dir-grid label { font-size: .75rem; }
-.rp-check { display: flex; align-items: center; gap: .3rem; align-self: end; padding-bottom: .5rem; }
 
 /* side cards */
 .rp-card { margin: 0; padding: .8rem .95rem; border-radius: 16px; }

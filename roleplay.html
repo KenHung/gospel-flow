@@ -52,26 +52,6 @@
 
       <div id="log" class="rp-log" aria-live="polite"></div>
 
-      <div id="director" class="rp-director" hidden>
-        <details open>
-          <summary><i class="fa-solid fa-clapperboard"></i> 導演模式（冇 AI 時，由你扮演聽眾並標註判斷）</summary>
-          <textarea id="dirReply" rows="2" placeholder="聽眾回覆（廣東話，唔好提 Q / P 編號）"></textarea>
-          <div class="rp-dir-grid">
-            <label>問咗邊題
-              <input id="dirAsked" list="qlist" placeholder="例：Q3（可逗號分隔）">
-            </label>
-            <label>接受咗（flip）
-              <input id="dirFlip" placeholder="例：P1a">
-            </label>
-            <label>反對理由
-              <select id="dirObj"><option value="">—</option></select>
-            </label>
-            <label class="rp-check"><input type="checkbox" id="dirMismatch"> 比喻不配合</label>
-          </div>
-          <datalist id="qlist"></datalist>
-        </details>
-      </div>
-
       <form id="composer" class="rp-composer">
         <textarea id="input" rows="1" placeholder="用廣東話輸入你嘅說話…（Enter 送出，Shift+Enter 換行）" autocomplete="off"></textarea>
         <button type="button" id="hintBtn" class="outline" title="一次性提示"><i class="fa-regular fa-lightbulb"></i> 提示</button>

@@ -12,7 +12,7 @@
   ];
   const TESTING = { pending: "⏳ 待檢驗", loop: "🔄 回圈重溫", q17_ok: "🟡 Q17 通過", q19_ok: "🟡 Q19 通過", passed: "✅ 通過檢驗" };
 
-  let snap = null, cfg = {}, busy = false, fresh = [];
+  let snap = null, busy = false, fresh = [];
 
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   async function api(path, body) {
@@ -92,7 +92,7 @@
       const h = await api("/api/hint", { coaching });
       if (seq !== hintSeq) return;
       $("dynHint").innerHTML = `<div class="rp-diag">${esc(h.diagnosis)}</div>` + h.options.map((o) =>
-        `<button class="opt outline" data-ins="${esc(o.say).replace(/"/g, "&quot;")}" data-asked="${esc((o.ref || "").match(/^Q\d+[a-z]?$/) ? o.ref : "")}"><b>${esc(o.ref || "建議")} · ${esc(o.why)}</b>${esc(o.say)}</button>`).join("");
+        `<button class="opt outline" data-ins="${esc(o.say).replace(/"/g, "&quot;")}"><b>${esc(o.ref || "建議")} · ${esc(o.why)}</b>${esc(o.say)}</button>`).join("");
     } catch (e) {
       if (seq === hintSeq) $("dynHint").innerHTML = '<div class="rp-muted">（動態建議暫時未能生成，請參考下方劇本原文）</div>';
     }
@@ -102,12 +102,11 @@
     const c = res && res.show_coaching && res.coaching;
     $("coachCard").hidden = !c;
     if (!c) { hintSeq++; return; }
-    if (cfg.llm) loadDynamicHint(c); else $("dynHint").innerHTML = "";
+    loadDynamicHint(c);
     $("coachHead").innerHTML = esc((c.note || "").replace(/`/g, ""));
-    $("coachOpts").innerHTML = (c.fallback_options || []).map((o, i) => {
+    $("coachOpts").innerHTML = (c.options || []).map((o, i) => {
       const letter = "ABC"[i] || String(i + 1);
-      const asked = o.kind === "question" ? o.id : "";
-      return `<button class="opt outline" data-ins="${esc(o.text).replace(/"/g, "&quot;")}" data-asked="${esc(asked)}"><b>選項 ${letter} · ${esc(o.label)}</b>${esc(o.text)}</button>`;
+      return `<button class="opt outline" data-ins="${esc(o.text).replace(/"/g, "&quot;")}"><b>選項 ${letter} · ${esc(o.label)}</b>${esc(o.text)}</button>`;
     }).join("");
   }
 
@@ -125,27 +124,17 @@
     if (!hint) add("me", esc(text), "你");
     const typing = hint ? null : add("them typing", "<span></span><span></span><span></span>");
     try {
-      const body = { text, hint: !!hint, coach: $("coachMode").value };
-      if (cfg.llm === false) {
-        body.listener = $("dirReply").value.trim();
-        const list = (v) => v.split(/[,，\s]+/).filter(Boolean);
-        body.judgments = { asked: list($("dirAsked").value), flip: list($("dirFlip").value),
-          objection: $("dirObj").value || null, mismatch: $("dirMismatch").checked };
-        if (!hint && !body.listener) throw new Error("請先喺導演模式填寫聽眾回覆");
-      }
-      const res = await api("/api/turn", body);
+      const res = await api("/api/turn", { text, hint: !!hint, coach: $("coachMode").value });
       if (typing) typing.remove();
       fresh = [...res.newly_flipped, ...res.newly_derived];
       if (res.listener) {
         const m = add("them", esc(res.listener), esc(label().split("（")[0]));
         const chips = [...res.newly_flipped.map((i) => `✨ ${i} ${PREMS[i]}`), ...res.newly_derived.map((i) => `🎉 ${i} ${CONCL[i]}`)];
-        if (res.lint && res.lint.length) chips.push("⚠ 洩漏編號：" + res.lint.join(","));
+        if (res.reply_lint_warnings && res.reply_lint_warnings.length) chips.push("⚠ 洩漏編號：" + res.reply_lint_warnings.join(","));
         if (chips.length) m.insertAdjacentHTML("beforeend", `<div class="chips">${chips.map((c) => `<span class="chip ${c.startsWith("⚠") ? "warn" : ""}">${esc(c)}</span>`).join("")}</div>`);
       }
       if (res.debrief_ready) add("sys", "🏁 練習完成！可以重新開始或換個角色再試。");
-      render(res.snapshot, res);
-      ["dirReply", "dirAsked", "dirFlip"].forEach((i) => ($(i).value = ""));
-      $("dirObj").value = ""; $("dirMismatch").checked = false;
+      render(res, res);
     } catch (e) {
       if (typing) typing.remove();
       add("sys", "⚠ " + esc(e.message));
@@ -159,12 +148,12 @@
     const r = await api("/api/init", body);
     add("sys", "你扮演佈道者，右邊係聽眾嘅內部狀態。可以用 <b>提示</b> 取得教練建議。");
     add("me", esc(r.opener), "你（開場白）");
-    add("them", esc(r.opener_reply), esc(r.snapshot.persona_label.split("（")[0]));
+    add("them", esc(r.opener_reply), esc(r.persona_label.split("（")[0]));
     if (personaJson) {
       const c = personaJson;
       add("sys", `🎭 自訂聽眾：<b>${esc(c.label)}</b><br>已信前提：${(c.premises || []).join(", ") || "無"} · 難度：${esc(c.difficulty || "normal")}${c.tone ? " · 語氣：" + esc(c.tone) : ""}${c.notes ? "<br>要求：" + esc(c.notes) : ""}`);
     }
-    fresh = []; render(r.snapshot, r);
+    fresh = []; render(r, r);
   }
 
   async function boot() {
@@ -180,12 +169,8 @@
       ["✝️ 福音", GOSPEL_IDS, byStage(pdata.conclusions, 2)],
       ["🌱 栽培", [], byStage(pdata.conclusions, 4)],
     ];
-    cfg = await api("/api/config");
-    $("modeBadge").textContent = cfg.llm ? "AI 聽眾 · " + cfg.model : "導演模式";
-    $("director").hidden = !!cfg.llm;
-    const cat = await api("/api/catalog");
-    $("qlist").innerHTML = Object.entries(cat.questions).map(([k, v]) => `<option value="${k}">${esc(v.slice(0, 40))}</option>`).join("");
-    $("dirObj").insertAdjacentHTML("beforeend", Object.keys(cat.objections).map((o) => `<option>${esc(o)}</option>`).join(""));
+    const cfg = await api("/api/config");
+    $("modeBadge").textContent = "AI 聽眾 · " + cfg.model;
     await start();
   }
 
@@ -227,7 +212,6 @@
     const b = e.target.closest(".opt");
     if (!b) return;
     $("input").value = b.dataset.ins;
-    if (cfg.llm === false && b.dataset.asked) $("dirAsked").value = b.dataset.asked;
     $("input").focus();
   });
   $("togglePanel").addEventListener("click", () => {

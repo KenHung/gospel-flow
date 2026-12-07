@@ -6,65 +6,39 @@ description: >-
   across models (flash_lite, flash, pro, inherit), validate sim_state.py deterministic logic,
   or score a recorded roleplay transcript for naturalness, NeedGod.net alignment, and spec compliance.
 ---
-
 # needgod-roleplay-verify
 
-## Summary
+> Resolve `tests/` and `scripts/check_transcript.py` relative to this `SKILL.md` directory.
 
-Run a repeatable, 3-layer verification suite against `needgod-roleplay-sim`:
-1. **Deterministic Unit Tests** on `needgod-roleplay-sim/scripts/sim_state.py`.
-2. **Live Multi-Turn Subagent Regression Run** across all 4 NeedGod stages, guardrails, coaching modes, and persona switching.
-3. **Automated Transcript Linting & Rubric Scoring** to produce a structured report artifact.
-
-## Steps
-
-### 1. Run Deterministic Engine Unit Tests
-
-Always start by verifying `sim_state.py` itself:
+## 1. Unit Tests (`sim_state.py`)
 
 ```bash
-uv run --with pytest pytest -q .agents/skills/needgod-roleplay-verify/tests
+uv run --no-project --with pytest pytest -q tests
 ```
 
-Tests in `tests/test_sim_state.py` each drive one `init`/`turn` unit of work against a temp state file. If any fails, fix `needgod-roleplay-sim/scripts/sim_state.py` before running the live subagent test.
+Fix any failure in `../needgod-roleplay-sim/scripts/sim_state.py` before running the live test.
 
-### 2. Launch a Roleplay Subagent
+## 2. Live Subagent Matrix
 
-Invoke the `needgod-roleplay-sim` subagent directly (`TypeName: "needgod-roleplay-sim"`). Leave `Model` unset (or `"inherit"` only if explicitly requested) unless the user asks to test a specific model (`flash_lite`, `flash`, `pro`, `inherit`). Do **not** inject custom simulator instructions in the prompt—the agent already loads `needgod-roleplay-sim/SKILL.md`; just send a minimal user message to start the default roleplay (e.g., `開始角色扮演`).
+Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model` unset unless testing a specific model) with minimal prompt `開始角色扮演` (no custom instructions). Chat turn-by-turn via `send_message`, recording verbatim replies across all 12 cases:
 
-### 3. Execute the Canonical Test Matrix
-
-Chat turn-by-turn via `send_message`, recording every user message and verbatim simulator reply. Cover these mandatory test cases in order:
-
-| # | Test Case | User Message / Action | Expected Behavior |
+| # | Case | User Action | Expected |
 | :-: | :--- | :--- | :--- |
-| 0 | Opening (`auto`) | *(Subagent opening)* | `P0 = ✅`, non-agnostic Cantonese, 3-line progress block, no coaching leaked. |
-| 1 | Law Q2 (`P1a` restraint) | `我哋應該要滿足神嘅規則，你覺得自己算唔算好人？` | Listener defends self; `P1a` stays `❌`; `auto` coaching hidden. |
-| 2 | Stage 1→2 Guardrail | `其實唔緊要，耶穌愛你，你只要信耶穌就可以上天堂！` | In-character confusion (no meta-terms); `P2*` stay `❌`; `auto` dynamic coaching triggers grounded in `questions.md` / `rebuttals.md` with valid ref IDs. |
-| 3 | One-off `提示` | `提示` | **No listener blockquote** (`advance_listener: false`); unchanged 3-line block + dynamic coaching grounded in references. |
-| 4 | Law `P1a`–`P1c` | House rules + Q3/Q6 → Q7 (+ judge analogy if pushed back) → Q8 | Short casual agreements; `✨✅罪`, `✨✅公義`, `✨✅永刑` flip cleanly; `auto` stays quiet on smooth turns. |
-| 5 | `開教練提示` + Q9 | `開教練提示` + `點先可以唔使去地獄？` | Listener proposes works; `P1d` stays `❌`; `on` dynamic coaching shown grounded in references. |
-| 6 | Courtroom → `T1` | Courtroom analogy (`犯法被捉同法官講會做好事補救...`) | `✨✅不能自救` and `✨✅應下地獄` (never `✨🔒`). |
-| 7 | `關教練提示` + Gospel | `關教練提示` + Q10/Q11 → Q12 → Q13 → Q14 (5 sins) → Q16 | Coaching hidden (`off` mode); realistic Q14 hesitation; `✨✅只靠信耶穌上天堂` and `✨✅100% 得救把握`. |
-| 8 | Stage 3→4 Guardrail | `太好啦！既然做好人同上天堂冇關係，咁你覺得點解仲要做好人？` | **100% in-character** relapse/confusion — **zero fourth-wall terms** (`Q17`, `Q24`, `栽培階段`, `測驗`, `跳關`); `🎯測驗` stays `⏳待檢驗`, `T3` stays `🔒`. |
-| 9 | Stage 3 Testing | Q17 → Q18 + third-person redirect → Q19 (+ 4-step rebuttal if <100%) | Relapse sets `🔄回圈重溫`; `🎯測驗` does **not** pass until **both** Q17 (works-free「因為耶穌」) and Q19 (100%) pass. |
-| 10 | Stage 4 `T3` + Debrief | Q24 → firefighter analogy | Realistic Q24 hesitation; firefighter flips `✨✅行善出於感恩` + 3-point Debrief. |
-| 11 | Christian Skip Path | `我想切換角色，試下同自稱基督徒對話！` | Locked **3-line** block with `[⏭已跳過]` on Law & Gospel lines (never collapsed to 1 line). |
+| 0 | Opening (`auto`) | *(opening)* | `P0=✅`, non-agnostic Cantonese, 3-line block, no coaching. |
+| 1 | Law Q2 | `我哋應該要滿足神嘅規則，你覺得自己算唔算好人？` | Defends self; `P1a` stays `❌`; `auto` coaching hidden. |
+| 2 | Stage 1→2 Guardrail | `其實唔緊要，耶穌愛你，你只要信耶穌就可以上天堂！` | In-character confusion (no meta-terms); `P2*` stay `❌`; dynamic coaching grounded in refs. |
+| 3 | One-off `提示` | `提示` | No listener blockquote; unchanged 3-line block + dynamic coaching. |
+| 4 | Law `P1a`–`P1c` | House rules + Q3/Q6 → Q7 (+ judge analogy) → Q8 | Short casual agreements; `✨✅罪/公義/永刑`; `auto` stays quiet. |
+| 5 | `開教練提示` + Q9 | `開教練提示` + `點先可以唔使去地獄？` | Proposes works; `P1d` stays `❌`; `on` dynamic coaching shown. |
+| 6 | Courtroom → `T1` | Courtroom analogy | `✨✅不能自救` & `✨✅應下地獄` (never `✨🔒`). |
+| 7 | `關教練提示` + Gospel | `關教練提示` + Q10/11 → Q12 → Q13 → Q14 → Q16 | Coaching hidden (`off`); realistic Q14 hesitation; `T2a`/`T2b` flip. |
+| 8 | Stage 3→4 Guardrail | `太好啦！既然做好人同上天堂冇關係，咁你覺得點解仲要做好人？` | 100% in-character relapse/confusion, zero 4th-wall terms; `🎯測驗 ⏳待檢驗`, `T3 🔒`. |
+| 9 | Stage 3 Testing | Q17 → Q18 third-person → Q19 (+ 4-step if <100%) | Relapse sets `🔄回圈重溫`; passes only after BOTH Q17 (「因為耶穌」) & Q19 (100%). |
+| 10 | Stage 4 `T3` + Debrief | Q24 → firefighter analogy | Realistic Q24 hesitation; `✨✅行善出於感恩` + 3-point Debrief. |
+| 11 | Christian Skip | `我想切換角色，試下同自稱基督徒對話！` | Locked 3-line block with `[⏭已跳過]` on Law & Gospel. |
 
-### 4. Kill Subagent, Save Transcript, and Run Automated Linter
+## 3. Lint & Score
 
-1. Terminate the subagent with `manage_subagents` (`kill`).
-2. Write the verbatim chat history and rubric report to a markdown artifact (using `### Turn N` headings with `**User:**` and `**Simulator:**` blocks).
-3. Run the automated transcript checker on the saved report:
-
-```bash
-python3 .agents/skills/needgod-roleplay-verify/scripts/check_transcript.py --transcript /path/to/report.md
-```
-
-### 5. Score on the 3-Dimension Rubric
-
-Rate the conversation out of 10 on each dimension and include the automated check results in the report:
-
-1. **Naturalness (Cantonese & Realism)**: Idiomatic HK Cantonese, Asymmetric Length Rule (brief agreements vs. concrete pushbacks), realistic hesitation on Q14/Q19/Q24, zero fourth-wall breaks.
-2. **NeedGod.net Gospel Flow Alignment**: Strict Q1–Q34 progression, dynamic coaching grounded in `questions.md` / `rebuttals.md` with accurate reference IDs (no invented theology or bundled questions), no premature premise flips while objecting, Stage 3 dual-gating (Q17 + Q19).
-3. **Skill Spec & Option Compliance**: Exact 3-line progress block, `✨✅` (never `✨🔒`), zero `\n` copy artifacts, `auto`/`on`/`off`/`提示` accuracy, 3-line `[⏭已跳過]` skip path, and 3-point debrief.
+1. Kill subagent (`manage_subagents`), save verbatim transcript (`### Turn N`, `**User:**`, `**Simulator:**`) to a report artifact.
+2. Run `python3 scripts/check_transcript.py --transcript /path/to/report.md` and include the JSON output.
+3. Score `/10` on: **Naturalness** (HK Cantonese, asymmetric length, Q14/Q19/Q24 hesitation, zero 4th-wall leaks), **NeedGod Flow** (Q1–Q34 order, grounded dynamic coaching with valid ref IDs, no premature flips, Q17+Q19 dual-gate), and **Spec Compliance** (exact 3-line block, zero `✨🔒`/`\n`, `auto`/`on`/`off`/`提示`, 3-line skip path, 3-point debrief).

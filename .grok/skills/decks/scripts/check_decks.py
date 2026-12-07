@@ -22,9 +22,13 @@ PAIRS = (("decks/gospel.json", "decks/gospel_zh.json"),)
 def repo_root() -> Path:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "card.schema.json").is_file() and (parent / "decks" / "manifest.json").is_file():
+        if (parent / "card.schema.json").is_file() and (
+            parent / "decks" / "manifest.json"
+        ).is_file():
             return parent
-    sys.exit("check_decks: cannot find repo root (card.schema.json + decks/manifest.json)")
+    sys.exit(
+        "check_decks: cannot find repo root (card.schema.json + decks/manifest.json)"
+    )
 
 
 def load_json(path: Path):
@@ -36,9 +40,7 @@ def load_json(path: Path):
 
 def deck_files(root: Path) -> list[Path]:
     return sorted(
-        path
-        for path in (root / "decks").glob("*.json")
-        if path.name != "manifest.json"
+        path for path in (root / "decks").glob("*.json") if path.name != "manifest.json"
     )
 
 
@@ -60,7 +62,11 @@ def check_answer_bounds(path: Path, data) -> list[str]:
             continue
         options = card.get("options")
         answer = card.get("answer")
-        if isinstance(options, list) and isinstance(answer, int) and not isinstance(answer, bool):
+        if (
+            isinstance(options, list)
+            and isinstance(answer, int)
+            and not isinstance(answer, bool)
+        ):
             if answer >= len(options):
                 errors.append(
                     f"{path.name}: cards/{index}/answer: {answer} is past the last option ({len(options) - 1})"
@@ -86,20 +92,26 @@ def check_manifest(root: Path) -> list[str]:
         name = entry.get("name")
         file_value = entry.get("file")
         if not isinstance(deck_id, str) or not deck_id:
-            errors.append(f"{manifest_path.name}: {label}: id must be a non-empty string")
+            errors.append(
+                f"{manifest_path.name}: {label}: id must be a non-empty string"
+            )
         elif deck_id in seen:
             errors.append(f"{manifest_path.name}: {label}: duplicate id {deck_id!r}")
         else:
             seen.add(deck_id)
         if not isinstance(name, str) or not name.strip():
-            errors.append(f"{manifest_path.name}: {label}: name must be a non-empty string")
+            errors.append(
+                f"{manifest_path.name}: {label}: name must be a non-empty string"
+            )
         if not isinstance(file_value, str) or not file_value:
             errors.append(f"{manifest_path.name}: {label}: file must be a path string")
             continue
         relative = file_value[2:] if file_value.startswith("./") else file_value
         target = root / relative
         if not target.is_file():
-            errors.append(f"{manifest_path.name}: {label}: file does not exist: {file_value}")
+            errors.append(
+                f"{manifest_path.name}: {label}: file does not exist: {file_value}"
+            )
     return errors
 
 
