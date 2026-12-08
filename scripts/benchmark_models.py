@@ -99,7 +99,6 @@ def run_benchmark_for_model(
         store_backend="memory",
         serve_static=False,
         rate_limit_per_min=200,
-        rate_limit_per_day=1000,
         daily_budget_hkd=50.0,
     )
     store = MemoryStore()

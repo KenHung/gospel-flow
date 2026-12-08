@@ -33,25 +33,20 @@ PUBLIC_FILES = {
 
 
 class _RateLimiter:
-    def __init__(self, per_min: int, per_day: int):
-        self.per_min, self.per_day = per_min, per_day
+    def __init__(self, per_min: int):
+        self.per_min = per_min
         self._lock = threading.Lock()
         self._m: dict[str, deque[float]] = {}
-        self._d: dict[str, deque[float]] = {}
 
     def check(self, key: str) -> tuple[bool, str | None]:
         now = time.monotonic()
         with self._lock:
-            for q, win, lim, msg in (
-                (self._m.setdefault(key, deque()), 60.0, self.per_min, "請求過於頻繁，請稍候一分鐘再試。"),
-                (self._d.setdefault(key, deque()), 86400.0, self.per_day, "今日使用次數已達上限，請聽日再試。"),
-            ):
-                while q and now - q[0] > win:
-                    q.popleft()
-                if len(q) >= lim:
-                    return False, msg
-            self._m[key].append(now)
-            self._d[key].append(now)
+            q = self._m.setdefault(key, deque())
+            while q and now - q[0] > 60.0:
+                q.popleft()
+            if len(q) >= self.per_min:
+                return False, "請求過於頻繁，請稍候一分鐘再試。"
+            q.append(now)
             return True, None
 
 
@@ -99,7 +94,7 @@ def create_app(settings: Settings | None = None, store: Any = None, llm_client: 
     cfg = settings or Settings()
     db = store or (FirestoreStore(cfg.gcp_project, cfg.firestore_database) if cfg.store_backend == "firestore" else MemoryStore())
     llm = llm_client or LLMClient(cfg)
-    limiter = _RateLimiter(cfg.rate_limit_per_min, cfg.rate_limit_per_day)
+    limiter = _RateLimiter(cfg.rate_limit_per_min)
 
     app = FastAPI(title="NeedGod Flow Roleplay API", version="0.2.0")
     app.state.settings, app.state.store, app.state.llm = cfg, db, llm

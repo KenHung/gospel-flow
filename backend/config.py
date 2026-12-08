@@ -64,10 +64,9 @@ class Settings:
         ]
     )
     rate_limit_per_min: int = field(default_factory=lambda: int(_env("RATE_LIMIT_PER_MIN", "25")))
-    rate_limit_per_day: int = field(default_factory=lambda: int(_env("RATE_LIMIT_PER_DAY", "300")))
     max_turns_per_session: int = field(default_factory=lambda: int(_env("MAX_TURNS_PER_SESSION", "60")))
     max_input_chars: int = field(default_factory=lambda: int(_env("MAX_INPUT_CHARS", "1000")))
-    daily_budget_hkd: float = field(default_factory=lambda: float(_env("DAILY_BUDGET_HKD", "3.0")))
+    daily_budget_hkd: float = field(default_factory=lambda: float(_env("DAILY_BUDGET_HKD", "20.0")))
     serve_static: bool = field(
         default_factory=lambda: _env("SERVE_STATIC", "false" if os.environ.get("K_SERVICE") else "true").lower()
         in ("1", "true", "yes")
