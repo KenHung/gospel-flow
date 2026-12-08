@@ -28,7 +28,7 @@ class FakeLLM:
         *,
         temperature: float | None = None,
     ) -> LLMResult:
-        self.calls.append({"sys": sys_prompt, "user": user_prompt})
+        self.calls.append({"sys": sys_prompt, "user": user_prompt, "schema": schema})
         if self.responses:
             data = self.responses.pop(0)
         elif "diagnosis" in schema.get("properties", {}):
@@ -56,10 +56,9 @@ class FakeLLM:
         else:
             data = {
                 "listener": "我覺得自己都算好人呀。",
-                "asked": ["Q2"],
                 "flip": [],
                 "unflip": [],
-                "objection": None,
+                "progress": True,
                 "mismatch": False,
                 "drift": False,
                 "stage_attempt": None,
@@ -108,10 +107,9 @@ def test_multi_user_state_isolation_and_chat_logging():
     llm.responses.append(
         {
             "listener": "係喎，咁睇我真係有罪。",
-            "asked": ["Q6"],
             "flip": ["P1a"],
             "unflip": [],
-            "objection": None,
+            "progress": True,
             "mismatch": False,
             "drift": False,
             "stage_attempt": None,
@@ -223,3 +221,57 @@ def test_rate_limit_and_daily_budget_circuit_breaker():
         headers={"X-User-Id": "u2", "X-Session-Id": sid2},
     )
     assert r_budget.status_code == 503
+
+
+def test_turn_prompt_and_schema_have_no_script_or_q14_leaks():
+    """Turn call must not leak Q1-Q34 script, rebuttals, or Q14 '5 sins' spoilers into prompt or schema."""
+    client, _, llm = _make_client()
+    r = client.post(
+        "/api/init",
+        json={
+            "persona_json": {
+                "label": "阿明（覺得自己係好人）",
+                "premises": ["P0"],
+                "tone": "平和",
+                "difficulty": "normal",
+                "objections": ["神會饒恕所有人", "聽日犯 5 罪話落地獄", "不明白恩典"],
+            },
+            "coach": "auto",
+        },
+        headers={"X-User-Id": "u-leak"},
+    )
+    assert r.status_code == 200
+    sid = r.json()["session_id"]
+
+    t = client.post(
+        "/api/turn",
+        json={"text": "你覺得自己算唔算好人？"},
+        headers={"X-User-Id": "u-leak", "X-Session-Id": sid},
+    )
+    assert t.status_code == 200
+    assert t.json()["stuck_turns"] == 0
+    assert t.json()["show_coaching"] is False
+
+    turn_call = llm.calls[-1]
+    sys_prompt = turn_call["sys"]
+    schema_str = str(turn_call["schema"])
+    assert "Questions:" not in sys_prompt
+    assert "Objections:" not in sys_prompt
+    assert "聽日犯" not in sys_prompt
+    assert "5 件罪" not in sys_prompt and "5件罪" not in sys_prompt
+    assert "不明白恩典" not in sys_prompt  # Gospel-stage objection filtered before T1
+    assert "神會饒恕所有人" in sys_prompt  # Law-stage objection kept when P1b is unheld
+    assert "asked" not in turn_call["schema"]["properties"]
+    assert "objection" not in turn_call["schema"]["properties"]
+    assert "聽日犯" not in schema_str
+
+    # Hint call SHOULD receive focus questions and rebuttals
+    h = client.post(
+        "/api/hint",
+        json={},
+        headers={"X-User-Id": "u-leak", "X-Session-Id": sid},
+    )
+    assert h.status_code == 200
+    hint_sys = llm.calls[-1]["sys"]
+    assert "Focus questions (ordered):" in hint_sys
+    assert "Rebuttals:" in hint_sys

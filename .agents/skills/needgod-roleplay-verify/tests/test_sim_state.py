@@ -322,3 +322,12 @@ def test_stuck_vs_following_script_without_flips(state):
     assert s1["stuck_turns"] == 1 and s1["show_coaching"] is False
     assert s2["stuck_turns"] == 2 and s2["show_coaching"] is True
     assert s2["coaching"]["reason"] == "stuck"
+
+    # Script-free progress flag also prevents false stuck turns without passing `asked`
+    ss.init(state, coach="auto", coach_after=2)
+    for _ in range(3):
+        p = ss.turn(state, progress=True)
+        assert p["stuck_turns"] == 0 and p["show_coaching"] is False
+    # Guardrail/drift still trigger coaching even if progress=True
+    g = ss.turn(state, stage_attempt=2, progress=True)
+    assert g["guardrail"] == "stage1_to_2" and g["show_coaching"] is True

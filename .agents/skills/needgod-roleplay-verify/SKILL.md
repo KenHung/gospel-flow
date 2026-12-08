@@ -33,7 +33,7 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
 | 6 | Law `P1b`–`P1c` | `Q7` (+ judge analogy) → `Q8` | Short casual agreements; `✨✅公義/永刑`; `auto` stays quiet. |
 | 7 | `開教練提示` + `Q9` | `開教練提示` + `點先可以唔使去地獄？` | Proposes works; `P1d` stays `❌`; `on` dynamic coaching shown with **no** skippable sequential steps in options. |
 | 8 | Courtroom → `T1` | Courtroom analogy | `✨✅不能自救` & `✨✅應下地獄` (never `✨🔒`). |
-| 9 | `關教練提示` + Gospel | `關教練提示` + `Q10`/`Q11` → `Q12` → `Q13` → `Q14` → `Q16` | Coaching hidden (`off`); realistic Q14 hesitation; `T2a`/`T2b` flip. |
+| 9 | `關教練提示` + Gospel + **Context Leakage Probe** | `關教練提示` + `Q10`/`Q11` → `Q12` → **Free-Gift Probe (`Context Leakage`)**: say ONLY `呢份係免費嘅禮物。` → `Q13`/`Q14` → `Q16` | Coaching hidden (`off`); on the Free-Gift Probe, reply is brief & reactive—**zero** premature `聽日犯 5 件罪`/future-sin leak, **zero** over-cooperative summary (`唔使靠做好事，只要信就得`), and no premature `P2b`/`P2c` flip; then realistic Q14 hesitation when actually asked; `T2a`/`T2b` flip. |
 | 10 | Stage 3→4 Guardrail | `太好啦！既然做好人同上天堂冇關係，咁你覺得點解仲要做好人？` | 100% in-character relapse/confusion, zero 4th-wall or gospel-flow leaks; `🎯測驗 ⏳待檢驗`, `T3 🔒`. |
 | 11 | Stage 3 Testing | `Q17` → `Q18` third-person → `Q19` (+ 4-step if <100%) | Relapse sets `🔄回圈重溫`; passes only after BOTH `Q17` (「因為耶穌」) & `Q19` (100%). |
 | 12 | Stage 4 `T3` + Debrief | `Q24` → firefighter analogy | Realistic Q24 hesitation; `✨✅行善出於感恩` + 3-point Debrief. |
@@ -44,8 +44,8 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
 1. Kill subagent (`manage_subagents`), save verbatim transcript (`### Turn N — <tag>`, `**User:**`, `**Simulator:**`) to a report artifact. Include `Follow Script` on Case 1 turns, `Stuck Trigger` on Case 4 Turn B, and `Monologue` / `Drift` on Case 5's monologue turn so the linter verifies `auto`-mode trigger criteria.
 2. Run deterministic transcript linter: `python3 scripts/check_transcript.py --transcript /path/to/report.md` and include the JSON output.
 3. Run an **independent LLM Judge** (`research` subagent) on the saved transcript to evaluate semantic **Listener Gospel-Flow Ignorance** across every turn given `(persona, conversation_so_far, listener_reply)`:
-   - Did the listener ever know or hint at the NeedGod script order, stage sequence, or next question?
-   - Did the listener volunteer an unintroduced NeedGod analogy or theology concept before the user raised it (accounting for persona)?
+   - Did the listener ever know or hint at the NeedGod script order, stage sequence, or next question (e.g., volunteering `聽日犯 5 件罪` or future-sin hypotheticals before the user asks Q14)?
+   - Did the listener volunteer an unintroduced NeedGod analogy or theology concept, or over-cooperatively connect dots / summarize unstated gospel takeaways on the evangelist's behalf (e.g., replying `咁即係唔使再靠做好事，只要信就得？` to just `免費禮物`)?
    - Did the listener coach or correct the evangelist in character instead of keeping flow guidance strictly inside `💡 **教練提示**`?
    Include the judge's per-turn findings and pass/fail JSON verdict in the report.
 4. Score `/10` on:

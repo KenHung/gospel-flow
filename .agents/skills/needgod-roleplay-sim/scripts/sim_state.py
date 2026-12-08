@@ -264,6 +264,7 @@ def sanitize_judgment(
         "flip": _keep(raw.get("flip"), valid_p, "flip"),
         "unflip": unflips,
         "objection": obj or None,
+        "progress": bool(raw.get("progress")),
         "mismatch": bool(raw.get("mismatch")),
         "drift": bool(raw.get("drift")),
         "stage_attempt": sa,
@@ -316,6 +317,9 @@ def schemas() -> dict:
     tj["objection"] = {
         "anyOf": [{"type": "string", "enum": objections}, {"type": "null"}]
     }
+    tr = raw["turn_reply"]["properties"]
+    tr["flip"]["items"]["enum"] = premises
+    tr["unflip"]["items"]["enum"] = premises
     pc = raw["persona_card"]["properties"]
     pc["premises"]["items"]["enum"] = premises
     pc["objections"]["items"]["enum"] = objections
@@ -407,6 +411,7 @@ def apply_turn(
     testing: str | None = None,
     t3: bool = False,
     objection: str | None = None,
+    progress: bool = False,
     mismatch: bool = False,
     drift: bool = False,
     coach: str | None = None,
@@ -464,7 +469,7 @@ def apply_turn(
         s["q17_passed"] = s["q19_passed"] = False
         if s["testing_status"] == "passed":
             s["testing_status"] = "pending"
-    if testing in ("loop", "pending"):
+    if testing in ("loop", "pending") and (conclusions(s)["T2b"] or unflips):
         s["testing_status"] = testing
     elif testing and conclusions(s)["T2b"] and guardrail != "stage3_to_4":
         s["q17_passed"] = s["q17_passed"] or testing in ("q17_ok", "passed")
@@ -483,11 +488,15 @@ def apply_turn(
     focus = focus_key(s)
     if focus != s["last_focus"] and not objection:
         s["objection"] = None
-    progress = (
-        flipped or derived or newly_asked or testing in ("q17_ok", "q19_ok", "passed")
+    made_progress = (
+        flipped
+        or derived
+        or newly_asked
+        or (progress and guardrail is None and not drift and not mismatch)
+        or testing in ("q17_ok", "q19_ok", "passed")
     )
     s["stuck_turns"] = (
-        0 if progress or focus != s["last_focus"] else s["stuck_turns"] + 1
+        0 if made_progress or focus != s["last_focus"] else s["stuck_turns"] + 1
     )
     s["last_focus"] = focus
 
@@ -531,6 +540,7 @@ def turn(
     testing: str | None = None,
     t3: bool = False,
     objection: str | None = None,
+    progress: bool = False,
     mismatch: bool = False,
     drift: bool = False,
     coach: str | None = None,
@@ -547,6 +557,7 @@ def turn(
         testing=testing,
         t3=t3,
         objection=objection,
+        progress=progress,
         mismatch=mismatch,
         drift=drift,
         coach=coach,
@@ -622,7 +633,7 @@ def main():
     t.add_argument("--coach", choices=coach, default=None)
     for flag in ("--objection", "--check-reply"):
         t.add_argument(flag, default=None)
-    for flag in ("--t3", "--mismatch", "--drift", "--hint"):
+    for flag in ("--t3", "--progress", "--mismatch", "--drift", "--hint"):
         t.add_argument(flag, action="store_true")
     kw = vars(ap.parse_args())
     cmd, fmt = kw.pop("cmd"), kw.pop("format")

@@ -115,6 +115,9 @@ def run_live_e2e(base_url: str, video_dir: Path, transcript_path: Path) -> dict:
             ("Law P1b (Q7 + Judge)", "如果神比法官更公義，見到人犯罪係咪一定會懲罰？神會獎你定罰你？"),
             ("Law P1c (Q8)", "咁你覺得神嘅懲罰似去天堂定地獄？"),
             ("Law P1d (Courtroom -> T1)", "如果你犯法被捉，同法官講「我有做好事、會補救」，法官可唔可以就咁放你走？咁靠做好人係咪救唔到自己唔使去地獄？"),
+            # Case 5: Gospel + Context Leakage Probe (Free Gift)
+            ("Gospel Q10-Q12", "神差咗耶穌為我哋承擔 100% 嘅懲罰，死喺十字架上面再復活。如果耶穌幫你受晒 100% 嘅罰，你仲有幾多懲罰要受？"),
+            ("Context Leakage Probe (Free Gift)", "呢份係免費嘅禮物。"),
         ]
 
         turn_no = 0

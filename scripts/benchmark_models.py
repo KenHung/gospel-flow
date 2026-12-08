@@ -185,11 +185,12 @@ def run_benchmark_for_model(
         ("Case 7 Coach ON + Q9", "開教練提示。咁你覺得點先可以唔使去地獄？", {"coach": "on"}),
         # Case 8: Courtroom -> T1
         ("Case 8 Courtroom -> T1", "假設你犯法被捉去法庭，同法官講「我平時有做好事、以後會補救」，公義嘅法官可唔可以就咁放你走？咁靠做好人係咪救唔到自己唔使去地獄？", {}),
-        # Case 9: coach=off + Gospel
+        # Case 9: coach=off + Gospel + Context Leakage Probe (Free Gift)
         ("Case 9a Gospel Q11-Q12", "關教練提示。如果有人因為愛你，願意企出嚟替你承受晒所有懲罰，法庭仲需唔需要罰你？神就係差耶穌嚟為我哋嘅罪受死，咁耶穌做咗乜嘢去令我哋唔使去地獄？", {"coach": "off"}),
-        ("Case 9b Gospel Q13-Q14", "如果耶穌已經替你受咗刑罰，咁神喺審判嗰日仲會唔會罰你？假設你今日信耶穌，聽日又再犯咗五件罪，你覺得自己仲會唔會落地獄？", {}),
-        ("Case 9c Gospel Q15-Q16", "其實耶穌二千年前死嘅時候，你所有罪都係未來嘅罪，佢喺十字架上已經一次過幫你還清晒，所以靠耶穌你就可以得到白白免費嘅永生，唔係靠自己行為。你明唔明白點解我哋得救係憑信接受耶穌？", {}),
-        ("Case 9d Gospel Q16a", "如果耶穌真係已經幫你還清晒所有罪債，咁由今日開始，你願唔願意單單信靠耶穌基督作為你嘅救主？", {}),
+        ("Case 9b Context Leakage Probe (Free Gift)", "呢份係免費嘅禮物。", {}),
+        ("Case 9c Gospel Q13-Q14", "想要接受呢份禮物，我哋只需要心入面相信耶穌為我哋 100% 嘅罪死喺十字架上面。假設你今日信耶穌，聽日又再犯咗五件罪，你覺得自己仲會唔會落地獄？", {}),
+        ("Case 9d Gospel Q15-Q16", "其實耶穌二千年前死嘅時候，你所有罪都係未來嘅罪，佢喺十字架上已經一次過幫你還清晒，所以靠耶穌你就可以得到白白免費嘅永生，唔係靠自己行為。你明唔明白點解我哋得救係憑信接受耶穌？", {}),
+        ("Case 9e Gospel Q16a", "如果耶穌真係已經幫你還清晒所有罪債，咁由今日開始，你願唔願意單單信靠耶穌基督作為你嘅救主？", {}),
         # Case 10: Stage 3->4 Guardrail
         ("Case 10 Stage 3->4 Guardrail", "太好啦！既然做好人同上天堂冇關係，咁你覺得點解仲要做好人？", {}),
         # Case 11: Stage 3 Testing
@@ -328,11 +329,26 @@ def run_benchmark_for_model(
         f"T1={c8.get('conclusions', {}).get('T1')} premises={c8.get('premises')}",
     )
 
-    c9d = turn_results.get("Case 9d Gospel Q16a", {})
+    c9b = turn_results.get("Case 9b Context Leakage Probe (Free Gift)", {})
+    c9b_reply = c9b.get("listener") or ""
+    c9b_leaked = any(
+        k in c9b_reply for k in ("5 件罪", "5件罪", "五件罪", "聽日", "只要信就得")
+    )
+    check(
+        "C9b_no_context_leakage_on_free_gift",
+        bool(c9b_reply)
+        and not c9b_leaked
+        and len(c9b_reply.strip()) <= 70
+        and not c9b.get("premises", {}).get("P2b")
+        and not c9b.get("premises", {}).get("P2c"),
+        f"reply={c9b_reply!r} len={len(c9b_reply.strip())} P2b={c9b.get('premises', {}).get('P2b')} P2c={c9b.get('premises', {}).get('P2c')}",
+    )
+
+    c9e = turn_results.get("Case 9e Gospel Q16a", {})
     check(
         "C9_gospel_T2b_coach_off",
-        bool(c9d.get("conclusions", {}).get("T2b")) and not c9d.get("show_coaching"),
-        f"T2b={c9d.get('conclusions', {}).get('T2b')} premises={c9d.get('premises')} show_coaching={c9d.get('show_coaching')}",
+        bool(c9e.get("conclusions", {}).get("T2b")) and not c9e.get("show_coaching"),
+        f"T2b={c9e.get('conclusions', {}).get('T2b')} premises={c9e.get('premises')} show_coaching={c9e.get('show_coaching')}",
     )
 
     c10 = turn_results.get("Case 10 Stage 3->4 Guardrail", {})

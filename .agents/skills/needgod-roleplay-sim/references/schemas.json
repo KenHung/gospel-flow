@@ -7,6 +7,35 @@
       "flip": { "type": "array", "items": { "type": "string" } },
       "unflip": { "type": "array", "items": { "type": "string" } },
       "objection": { "type": ["string", "null"] },
+      "progress": { "type": "boolean" },
+      "mismatch": { "type": "boolean" },
+      "drift": { "type": "boolean" },
+      "stage_attempt": {
+        "anyOf": [
+          { "type": "integer", "enum": [2, 4] },
+          { "type": "null" }
+        ]
+      },
+      "testing": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": ["pending", "loop", "q17_ok", "q19_ok", "passed"]
+          },
+          { "type": "null" }
+        ]
+      },
+      "t3": { "type": "boolean" }
+    },
+    "required": ["listener"]
+  },
+  "turn_reply": {
+    "type": "object",
+    "properties": {
+      "listener": { "type": "string" },
+      "flip": { "type": "array", "items": { "type": "string" } },
+      "unflip": { "type": "array", "items": { "type": "string" } },
+      "progress": { "type": "boolean" },
       "mismatch": { "type": "boolean" },
       "drift": { "type": "boolean" },
       "stage_attempt": {
