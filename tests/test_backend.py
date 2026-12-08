@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from backend.app import create_app
 from backend.config import Settings
 from backend.llm import LLMResult
-from backend.store import InMemorySessionStore
+from backend.store import MemoryStore
 
 
 class FakeLLM:
@@ -76,9 +76,9 @@ class FakeLLM:
         )
 
 
-def _make_client(**setting_overrides) -> tuple[TestClient, InMemorySessionStore, FakeLLM]:
+def _make_client(**setting_overrides) -> tuple[TestClient, MemoryStore, FakeLLM]:
     cfg = Settings(store_backend="memory", **setting_overrides)
-    store = InMemorySessionStore()
+    store = MemoryStore()
     llm = FakeLLM()
     app = create_app(settings=cfg, store=store, llm_client=llm)
     return TestClient(app), store, llm
@@ -150,7 +150,7 @@ def test_multi_user_state_isolation_and_chat_logging():
     )
     assert d_a.status_code == 200
 
-    msgs = store.get_messages(sid_a)
+    msgs = store.messages(sid_a)
     assert [m["kind"] for m in msgs] == ["opener", "turn", "hint", "debrief"]
     assert msgs[1]["newly_flipped"] == ["P1a"]
     assert msgs[1]["input_tokens"] == 100
@@ -213,7 +213,7 @@ def test_rate_limit_and_daily_budget_circuit_breaker():
     )
 
     # Exceed daily budget -> 503 even for a new user
-    store.record_daily_usage(estimated_cost_hkd=0.06)
+    store.add_daily_usage(cost_hkd=0.06)
     sid2 = client.post("/api/init", json={}, headers={"X-User-Id": "u2"}).json()[
         "session_id"
     ]

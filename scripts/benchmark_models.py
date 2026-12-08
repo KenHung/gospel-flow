@@ -22,7 +22,7 @@ import check_transcript as ct  # noqa: E402
 from backend.app import create_app  # noqa: E402
 from backend.config import Settings  # noqa: E402
 from backend.llm import LLMClient  # noqa: E402
-from backend.store import InMemorySessionStore  # noqa: E402
+from backend.store import MemoryStore  # noqa: E402
 
 
 def _make_gcloud_credentials():
@@ -95,7 +95,6 @@ def run_benchmark_for_model(
         llm_provider="vertex",
         llm_model=model,
         llm_thinking_level=thinking_level,
-        llm_thinking_budget=None,
         llm_max_output_tokens=4096,
         store_backend="memory",
         serve_static=False,
@@ -103,8 +102,8 @@ def run_benchmark_for_model(
         rate_limit_per_day=1000,
         daily_budget_hkd=50.0,
     )
-    store = InMemorySessionStore()
-    llm = BenchLLMClient(cfg, creds=creds)
+    store = MemoryStore()
+    llm = LLMClient(cfg, credentials=creds)
     app = create_app(settings=cfg, store=store, llm_client=llm)
     client = TestClient(app)
 
@@ -367,7 +366,7 @@ def run_benchmark_for_model(
     lint_ok, lint_report = ct.lint_transcript(transcript_path)
 
     # Collect latency, token, cost, and schema drop stats from message logs
-    msgs = store.get_messages(sid)
+    msgs = store.messages(sid)
     dropped_total = 0
     rewrites_total = 0
     for m in msgs:
@@ -377,7 +376,7 @@ def run_benchmark_for_model(
         if m.get("rewritten"):
             rewrites_total += 1
 
-    rec = store.get_session(sid)
+    rec = store.get(sid)
     passed_checks = sum(1 for c in checks if c["passed"])
     total_checks = len(checks)
     avg_ms = int(statistics.mean(latencies)) if latencies else 0
@@ -388,7 +387,7 @@ def run_benchmark_for_model(
     )
     # Normalize cost to a typical 10-turn conversation
     cost_per_10_turns_hkd = (
-        rec.estimated_cost_hkd * (10.0 / max(rec.turn_count, 1))
+        rec["estimated_cost_hkd"] * (10.0 / max(rec["turn_count"], 1))
     )
 
     return {
@@ -404,9 +403,9 @@ def run_benchmark_for_model(
         "errors": errors,
         "avg_latency_ms": avg_ms,
         "p95_latency_ms": p95_ms,
-        "total_input_tokens": rec.total_input_tokens,
-        "total_output_tokens": rec.total_output_tokens,
-        "total_cost_hkd": round(rec.estimated_cost_hkd, 5),
+        "total_input_tokens": rec["total_input_tokens"],
+        "total_output_tokens": rec["total_output_tokens"],
+        "total_cost_hkd": round(rec["estimated_cost_hkd"], 5),
         "est_cost_per_10_turns_hkd": round(cost_per_10_turns_hkd, 5),
         "rewrites": rewrites_total,
         "dropped_schema_fields": dropped_total,

@@ -218,6 +218,60 @@ def build_coaching(s, guardrail=None, mismatch=False, drift=False, reason=None):
     }
 
 
+def sanitize_judgment(
+    raw: dict, prefulfilled: set[str] | list[str] | None = None
+) -> tuple[dict, list[str]]:
+    """Filter LLM judgment fields against valid catalog IDs; restrict unflip to prefulfilled."""
+    qs, rebs = parse_questions_md()
+    valid_q, valid_o, valid_p = set(qs), set(rebs), set(PREMISES)
+    pre = set(prefulfilled) if prefulfilled is not None else None
+    dropped: list[str] = []
+
+    def _keep(val, valid, name):
+        items = (
+            [x.strip() for x in val.split(",") if x.strip()]
+            if isinstance(val, str)
+            else [str(x).strip() for x in (val or ()) if str(x).strip()]
+        )
+        kept = [x for x in items if x in valid]
+        dropped.extend(f"{name}:{x}" for x in items if x not in valid)
+        return kept
+
+    unflips = _keep(raw.get("unflip"), valid_p, "unflip")
+    if pre is not None:
+        dropped.extend(f"unflip_non_prefulfilled:{u}" for u in unflips if u not in pre)
+        unflips = [u for u in unflips if u in pre]
+
+    obj = str(raw["objection"]).strip() if raw.get("objection") is not None else None
+    if obj and obj not in valid_o:
+        dropped.append(f"objection:{obj}")
+        obj = None
+
+    sa = raw.get("stage_attempt")
+    if sa not in (2, 4):
+        if sa is not None:
+            dropped.append(f"stage_attempt:{sa}")
+        sa = None
+
+    tst = str(raw["testing"]).strip() if raw.get("testing") is not None else None
+    if tst and tst not in TESTING_VALUES:
+        dropped.append(f"testing:{tst}")
+        tst = None
+
+    return {
+        "listener": str(raw.get("listener") or "").strip(),
+        "asked": _keep(raw.get("asked"), valid_q, "asked"),
+        "flip": _keep(raw.get("flip"), valid_p, "flip"),
+        "unflip": unflips,
+        "objection": obj or None,
+        "mismatch": bool(raw.get("mismatch")),
+        "drift": bool(raw.get("drift")),
+        "stage_attempt": sa,
+        "testing": tst or None,
+        "t3": bool(raw.get("t3")),
+    }, dropped
+
+
 def split_ids(raw, valid, what):
     items = (
         [x.strip() for x in raw.split(",") if x.strip()]
