@@ -1,9 +1,5 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const darkMq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
-  const applyTheme = () => document.documentElement.setAttribute("data-theme", darkMq && darkMq.matches ? "dark" : "light");
-  applyTheme();
-  if (darkMq) darkMq.addEventListener("change", applyTheme);
 
   let PREMS = {}, CONCL = {}, LAW_IDS = [], GOSPEL_IDS = [], GROUPS = [];
   const STAGES = [

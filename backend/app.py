@@ -7,11 +7,13 @@ import re
 import threading
 import time
 from collections import deque
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend import engine as eng
@@ -50,8 +52,7 @@ def _uid(raw: str | None) -> str:
 
 
 def _ip(req: Request) -> str:
-    xff = req.headers.get("x-forwarded-for")
-    return xff.split(",")[0].strip() if xff else (req.client.host if req.client else "unknown")
+    return req.client.host if req.client else "unknown"
 
 
 class InitReq(BaseModel):
@@ -61,13 +62,13 @@ class InitReq(BaseModel):
 
 
 class PersonaReq(BaseModel):
-    text: str = Field(..., min_length=1, max_length=1000)
+    text: str = Field(..., min_length=1)
     difficulty: str = "normal"
 
 
 class TurnReq(BaseModel):
     session_id: str | None = None
-    text: str = Field(default="", max_length=1000)
+    text: str = ""
     hint: bool = False
     coach: str | None = None
 
@@ -83,11 +84,20 @@ class DebriefReq(BaseModel):
 
 def create_app(settings: Settings | None = None, store: Any = None, llm_client: LLMClient | None = None) -> FastAPI:
     cfg = settings or Settings()
+    owns_db, owns_llm = store is None, llm_client is None
     db = store or (FirestoreStore(cfg.gcp_project, cfg.firestore_database) if cfg.store_backend == "firestore" else MemoryStore())
     llm = llm_client or LLMClient(cfg)
     limiter = _RateLimiter(cfg.rate_limit_per_min)
 
-    app = FastAPI(title="NeedGod Flow Roleplay API", version="0.2.0")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        if owns_llm and hasattr(llm, "close"):
+            llm.close()
+        if owns_db and hasattr(db, "close"):
+            db.close()
+
+    app = FastAPI(title="NeedGod Flow Roleplay API", version="0.2.0", lifespan=lifespan)
     app.state.settings, app.state.store, app.state.llm = cfg, db, llm
     app.add_middleware(
         CORSMiddleware,
@@ -169,10 +179,15 @@ def create_app(settings: Settings | None = None, store: Any = None, llm_client: 
     @app.post("/api/persona")
     def persona(body: PersonaReq, req: Request, x_user_id: str | None = Header(default=None)):
         u = _uid(x_user_id)
+        text = body.text.strip()
+        if not text:
+            raise HTTPException(400, "請輸入角色描述。")
+        if len(text) > cfg.max_input_chars:
+            raise HTTPException(400, f"輸入內容過長（上限 {cfg.max_input_chars} 字）。")
         llm_fn, tot = _guard_and_meter(req, u)
         t0 = time.monotonic()
         try:
-            card = eng.build_persona(body.text, body.difficulty, llm_fn)
+            card = eng.build_persona(text, body.difficulty, llm_fn)
         except Exception as exc:
             _log("ERROR", "persona_error", user_id=u, error=str(exc))
             raise HTTPException(503, f"無法建立角色：{exc}") from exc
@@ -271,20 +286,7 @@ def create_app(settings: Settings | None = None, store: Any = None, llm_client: 
         return data
 
     if cfg.serve_static:
-        web_root = WEB_DIR.resolve()
-
-        @app.get("/")
-        def _root():
-            return FileResponse(web_root / "index.html")
-
-        @app.get("/{rel_path:path}")
-        def _static(rel_path: str):
-            clean = rel_path.lstrip("/")
-            if clean and ".." not in clean.split("/"):
-                target = (web_root / clean).resolve()
-                if target.is_file() and target.is_relative_to(web_root):
-                    return FileResponse(target)
-            raise HTTPException(404, "not found")
+        app.mount("/", StaticFiles(directory=WEB_DIR.resolve(), html=True), name="static")
 
     return app
 

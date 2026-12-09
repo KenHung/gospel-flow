@@ -94,11 +94,20 @@ def _apply_update(
     return updated, entry
 
 
+SUMMARY_FIELDS = (
+    "session_id",
+    "user_id",
+    "persona",
+    "persona_label",
+    "status",
+    "turn_count",
+    "created_at",
+    "updated_at",
+)
+
+
 def _summary(d: dict[str, Any]) -> dict[str, Any]:
-    return {
-        k: d.get(k)
-        for k in ("session_id", "user_id", "persona", "persona_label", "status", "turn_count", "created_at", "updated_at")
-    }
+    return {k: d.get(k) for k in SUMMARY_FIELDS}
 
 
 def _empty_usage(day: str) -> dict[str, Any]:
@@ -161,15 +170,23 @@ class MemoryStore:
             u["output_tokens"] += output_tokens
             u["estimated_cost_hkd"] += cost_hkd
 
+    def close(self) -> None:
+        pass
+
 
 class FirestoreStore:
     def __init__(self, project: str, database: str = "(default)"):
         from google.cloud import firestore
+        from google.cloud.firestore_v1.base_query import FieldFilter
 
         self._fs = firestore
+        self._field_filter = FieldFilter
         self._db = firestore.Client(project=project, database=database)
         self._sessions = self._db.collection("sessions")
         self._usage = self._db.collection("usage_daily")
+
+    def close(self) -> None:
+        self._db.close()
 
     def create(self, user_id: str, state: dict[str, Any], opener: str, opener_reply: str) -> dict[str, Any]:
         sid, doc, opener_log = _new_session_docs(user_id, state, opener, opener_reply)
@@ -187,7 +204,13 @@ class FirestoreStore:
         return snap.to_dict()
 
     def list_by_user(self, user_id: str, limit: int = 20) -> list[dict[str, Any]]:
-        docs = self._sessions.where("user_id", "==", user_id).limit(limit * 2).stream()
+        docs = (
+            self._sessions
+            .where(filter=self._field_filter("user_id", "==", user_id))
+            .select(SUMMARY_FIELDS)
+            .limit(limit * 2)
+            .stream()
+        )
         rows = [_summary(d.to_dict()) for d in docs]
         return sorted(rows, key=lambda r: r["updated_at"] or "", reverse=True)[:limit]
 
@@ -210,7 +233,7 @@ class FirestoreStore:
 
     def messages(self, session_id: str) -> list[dict[str, Any]]:
         sref = self._sessions.document(session_id)
-        if not sref.get().exists:
+        if not sref.get(field_paths=["session_id"]).exists:
             raise SessionNotFoundError(session_id)
         return [d.to_dict() for d in sref.collection("messages").order_by("seq").stream()]
 

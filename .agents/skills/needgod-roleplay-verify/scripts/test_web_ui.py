@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def find_chromium() -> str | None:
@@ -212,69 +212,67 @@ def run_ui_tests(base_url: str, video_dir: Path) -> dict:
 
         # 1. Open page
         page.goto(f"{base_url}/roleplay.html", wait_until="networkidle")
-        page.wait_for_selector(".msg.them")
-        assert page.locator(".msg.hint").count() == 0, "auto mode should not show hint on init"
+        expect(page.locator(".msg.them")).to_have_count(1)
+        expect(page.locator(".msg.hint")).to_have_count(0)
         results.append("1. Init render (auto mode hides coaching): PASS")
 
         # 2. Click 提示 button -> text-mode format & no 參考話術
-        page.click("#hintBtn")
-        page.wait_for_selector(".msg.hint .opt")
-        hint_text = page.locator(".msg.hint").last.inner_text()
-        assert "💡 教練提示：" in hint_text, f"Missing 💡 教練提示： in {hint_text!r}"
-        assert "選項 A（Q2 · 了解對方對好人嘅標準）：「你覺得自己算唔算好人？」" in hint_text, f"Unexpected option format: {hint_text!r}"
-        assert "參考話術" not in hint_text, "參考話術 drawer should be removed"
-        assert page.locator(".rp-ref").count() == 0, ".rp-ref should not exist"
+        page.locator("#hintBtn").click()
+        last_hint = page.locator(".msg.hint").last
+        expect(last_hint.locator(".opt")).to_have_count(1)
+        expect(last_hint).to_contain_text("💡 教練提示：")
+        expect(last_hint).to_contain_text("選項 A（Q2 · 了解對方對好人嘅標準）：「你覺得自己算唔算好人？」")
+        expect(last_hint).not_to_contain_text("參考話術")
+        expect(page.locator(".rp-ref")).to_have_count(0)
         results.append("2. Dynamic hint matches text-mode format (no 參考話術): PASS")
 
         # 3. Click option -> fills input
         page.locator(".msg.hint .opt").first.click()
-        assert page.input_value("#input") == "你覺得自己算唔算好人？"
+        expect(page.locator("#input")).to_have_value("你覺得自己算唔算好人？")
         results.append("3. Clicking hint option fills input: PASS")
 
         # 4. Guardrail turn -> readable Cantonese guardrail label (not raw stage1_to_2)
-        page.fill("#input", "耶穌愛你，你信耶穌就上天堂！")
-        page.click("#send")
-        page.wait_for_selector(".rp-guard")
-        guard_text = page.locator(".rp-guard").last.inner_text()
-        assert "stage1_to_2" not in guard_text, f"Raw guardrail enum leaked: {guard_text!r}"
-        assert "尚未完成律法階段" in guard_text
+        page.locator("#input").fill("耶穌愛你，你信耶穌就上天堂！")
+        page.locator("#send").click()
+        last_guard = page.locator(".rp-guard").last
+        expect(last_guard).to_be_visible()
+        expect(last_guard).not_to_contain_text("stage1_to_2")
+        expect(last_guard).to_contain_text("尚未完成律法階段")
         results.append("4. Guardrail displays readable Cantonese text: PASS")
 
         # 5. Hint API error fallback -> still uses 💡 教練提示 format
         fail_next_hint = True
-        page.fill("#input", "總之你有罪啦")
-        page.click("#send")
-        page.wait_for_timeout(400)
-        fallback_text = page.locator(".msg.hint").last.inner_text()
-        assert "💡 教練提示：" in fallback_text and "選項 A（Q3）：「你有冇講過大話？」" in fallback_text, fallback_text
+        page.locator("#input").fill("總之你有罪啦")
+        page.locator("#send").click()
+        expect(page.locator(".msg.hint")).to_have_count(3)
+        expect(last_hint).to_contain_text("💡 教練提示：")
+        expect(last_hint).to_contain_text("選項 A（Q3）：「你有冇講過大話？」")
         results.append("5. Hint error fallback renders 💡 教練提示 format: PASS")
 
         # 6. Debrief ready -> auto 3-point debrief & skips /api/hint
         hints_before = hint_calls
-        page.fill("#input", "如果消防員救咗你，你會點？")
-        page.click("#send")
-        page.wait_for_selector(".msg.debrief .rp-debrief-list")
-        page.wait_for_timeout(300)
-        debrief_text = page.locator(".msg.debrief").last.inner_text()
-        assert "🏁 練習總結" in debrief_text
-        assert "最佳比喻／提問：" in debrief_text
-        assert "跳關／流程提醒：" in debrief_text
-        assert "實戰貼士：" in debrief_text
+        page.locator("#input").fill("如果消防員救咗你，你會點？")
+        page.locator("#send").click()
+        last_debrief = page.locator(".msg.debrief").last
+        expect(last_debrief.locator(".rp-debrief-list")).to_be_visible()
+        expect(last_debrief).to_contain_text("🏁 練習總結")
+        expect(last_debrief).to_contain_text("最佳比喻／提問：")
+        expect(last_debrief).to_contain_text("跳關／流程提醒：")
+        expect(last_debrief).to_contain_text("實戰貼士：")
         assert hint_calls == hints_before, "Should NOT call /api/hint when debrief_ready is true"
         assert debrief_calls == 1
         results.append("6. Auto 3-point debrief on T3 (and skips /api/hint): PASS")
 
         # 7. Early debrief button
-        page.click("#debriefBtn")
-        page.wait_for_timeout(300)
+        page.locator("#debriefBtn").click()
+        expect(page.locator(".msg.debrief")).to_have_count(2)
+        expect(page.locator(".msg.debrief .rp-debrief-list")).to_have_count(2)
         assert debrief_calls == 2
-        assert page.locator(".msg.debrief").count() == 2
         results.append("7. Early debrief button triggers 3-point summary: PASS")
 
         # 8. Persona switch -> christian skip indicators
-        page.select_option("#persona", "christian")
-        page.wait_for_timeout(300)
-        assert page.locator("#journey li.skip").count() == 2, "Law & Gospel should show skip"
+        page.locator("#persona").select_option("christian")
+        expect(page.locator("#journey li.skip")).to_have_count(2)
         results.append("8. Christian persona skip indicators in side panel: PASS")
 
         unexpected_console = [e for e in console_errors if "status of 500" not in e]

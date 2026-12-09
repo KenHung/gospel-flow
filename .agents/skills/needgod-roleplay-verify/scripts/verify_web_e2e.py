@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def find_chromium() -> str | None:
@@ -22,18 +22,11 @@ def find_chromium() -> str | None:
 
 def wait_for_turn_settle(page, prev_them: int, expect_listener: bool = True, timeout_ms: int = 90000):
     if expect_listener:
-        page.wait_for_function(
-            f"() => document.querySelectorAll('.msg.them:not(.typing)').length > {prev_them}",
-            timeout=timeout_ms,
+        expect(page.locator(".msg.them:not(.typing)")).to_have_count(
+            prev_them + 1, timeout=timeout_ms
         )
-    # Wait for composer to unlock
-    page.wait_for_function("() => !document.getElementById('send').disabled", timeout=timeout_ms)
-    # Wait for any dynamic hint or debrief spinner to finish
-    page.wait_for_function(
-        "() => document.querySelectorAll('.fa-spinner').length === 0",
-        timeout=timeout_ms,
-    )
-    page.wait_for_timeout(400)
+    expect(page.locator("#send")).to_be_enabled(timeout=timeout_ms)
+    expect(page.locator(".fa-spinner")).to_have_count(0, timeout=timeout_ms)
 
 
 def run_live_e2e(base_url: str, video_dir: Path, transcript_path: Path) -> dict:
@@ -92,8 +85,7 @@ def run_live_e2e(base_url: str, video_dir: Path, transcript_path: Path) -> dict:
         page.on("response", on_response)
 
         page.goto(f"{base_url}/roleplay.html", wait_until="networkidle")
-        page.wait_for_selector(".msg.them")
-        page.wait_for_timeout(400)
+        expect(page.locator(".msg.them")).to_have_count(1)
 
         # Turn 0: Opening
         record_turn(0, "Opening", "Hi, 可以問你一條問題嗎", {
@@ -128,21 +120,19 @@ def run_live_e2e(base_url: str, video_dir: Path, transcript_path: Path) -> dict:
             prev_api_turns = len(api_turns)
 
             if msg == "__HINT__":
-                page.click("#hintBtn")
-                page.wait_for_function(
-                    f"() => document.querySelectorAll('.msg.hint').length > {prev_hints}",
-                    timeout=90000,
-                )
+                page.locator("#hintBtn").click()
+                expect(page.locator(".msg.hint")).to_have_count(prev_hints + 1, timeout=90000)
                 wait_for_turn_settle(page, prev_them, expect_listener=False)
-                assert page.locator(".msg.them:not(.typing)").count() == prev_them, "Hint must not add listener bubble"
-                hint_dom = page.locator(".msg.hint").last.inner_text()
-                assert "💡 教練提示：" in hint_dom
-                assert "參考話術" not in hint_dom
+                expect(page.locator(".msg.them:not(.typing)")).to_have_count(prev_them)
+                last_hint = page.locator(".msg.hint").last
+                expect(last_hint).to_contain_text("💡 教練提示：")
+                expect(last_hint).not_to_contain_text("參考話術")
+                hint_dom = last_hint.inner_text()
                 tjson = api_turns[-1] if len(api_turns) > prev_api_turns else {}
                 record_turn(turn_no, tag, "提示", tjson, hint_dom)
             else:
-                page.fill("#input", msg)
-                page.click("#send")
+                page.locator("#input").fill(msg)
+                page.locator("#send").click()
                 wait_for_turn_settle(page, prev_them, expect_listener=True)
                 tjson = api_turns[-1] if len(api_turns) > prev_api_turns else {}
                 new_hint = page.locator(".msg.hint").count() > prev_hints
@@ -154,17 +144,16 @@ def run_live_e2e(base_url: str, video_dir: Path, transcript_path: Path) -> dict:
 
         # Trigger 3-point Debrief via button
         prev_debriefs = page.locator(".msg.debrief").count()
-        page.click("#debriefBtn")
-        page.wait_for_function(
-            f"() => document.querySelectorAll('.msg.debrief .rp-debrief-list').length > {prev_debriefs}",
-            timeout=90000,
+        page.locator("#debriefBtn").click()
+        expect(page.locator(".msg.debrief .rp-debrief-list")).to_have_count(
+            prev_debriefs + 1, timeout=90000
         )
-        page.wait_for_timeout(600)
-        debrief_dom = page.locator(".msg.debrief").last.inner_text()
-        assert "🏁 練習總結" in debrief_dom
-        assert "最佳比喻／提問：" in debrief_dom
-        assert "跳關／流程提醒：" in debrief_dom
-        assert "實戰貼士：" in debrief_dom
+        last_debrief = page.locator(".msg.debrief").last
+        expect(last_debrief).to_contain_text("🏁 練習總結")
+        expect(last_debrief).to_contain_text("最佳比喻／提問：")
+        expect(last_debrief).to_contain_text("跳關／流程提醒：")
+        expect(last_debrief).to_contain_text("實戰貼士：")
+        debrief_dom = last_debrief.inner_text()
         md_lines.append(f"## 3-Point Debrief (Web UI)\n\n{debrief_dom}\n")
 
         video_path = page.video.path()

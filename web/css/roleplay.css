@@ -18,6 +18,11 @@
 /* App-shell: page itself never scrolls; chat log and side panel do. */
 body:has(.rp) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 body:has(.rp) > main.rp { --pico-block-spacing-vertical: 0; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rp { --rp-no: #6b6b6b; }
+  :root:not([data-theme="light"]) .msg.hint .who { color: #f5c84c; }
+  :root:not([data-theme="light"]) .rp-diag strong { color: #f5c84c; }
+}
 [data-theme="dark"] .rp { --rp-no: #6b6b6b; }
 
 .rp-chat, .rp-side { min-height: 0; }

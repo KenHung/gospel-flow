@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8" />
@@ -13,7 +13,7 @@
         rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
-    <link rel="stylesheet" href="./css/common.css?v=20260925f" />
+    <link rel="stylesheet" href="./css/common.css?v=20261209a" />
     <link rel="stylesheet" href="./css/questions.css?v=20260923" />
 </head>
 
@@ -42,7 +42,7 @@
         </div>
     </header>
 
-    <main id="app" class="container">
+    <main id="app" class="container" v-cloak>
         <section class="guide">
             <article v-if="loading" class="guide-state">
                 <p class="muted">Loading guide…</p>

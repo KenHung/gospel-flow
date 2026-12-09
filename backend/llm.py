@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -37,6 +38,13 @@ class LLMClient:
         self.settings = settings
         self._credentials = credentials
         self._client = None
+        self._lock = threading.Lock()
+
+    def close(self) -> None:
+        with self._lock:
+            client, self._client = self._client, None
+        if client is not None and hasattr(client, "close"):
+            client.close()
 
     def model_label(self) -> str:
         s = self.settings
@@ -45,27 +53,35 @@ class LLMClient:
         return f"{s.llm_provider} · {s.llm_model}"
 
     def _genai(self):
-        if self._client is None:
-            from google import genai
-            from google.genai import types
+        if self._client is not None:
+            return self._client
+        with self._lock:
+            if self._client is None:
+                from google import genai
+                from google.genai import types
 
-            opts = types.HttpOptions(timeout=self.settings.llm_timeout_seconds * 1000)
-            if self.settings.llm_provider == "vertex":
-                self._client = genai.Client(
-                    vertexai=True,
-                    project=self.settings.gcp_project,
-                    location=self.settings.vertex_location,
-                    credentials=self._credentials,
-                    http_options=opts,
+                opts = types.HttpOptions(
+                    timeout=self.settings.llm_timeout_seconds * 1000,
+                    retry_options=types.HttpRetryOptions(
+                        attempts=3, initial_delay=1.0, max_delay=8.0
+                    ),
                 )
-            elif self.settings.llm_provider == "gemini":
-                key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-                if not key:
-                    raise RuntimeError("GEMINI_API_KEY is not set")
-                self._client = genai.Client(api_key=key, http_options=opts)
-            else:
-                raise RuntimeError(f"Unsupported LLM_PROVIDER: {self.settings.llm_provider}")
-        return self._client
+                if self.settings.llm_provider == "vertex":
+                    self._client = genai.Client(
+                        vertexai=True,
+                        project=self.settings.gcp_project,
+                        location=self.settings.vertex_location,
+                        credentials=self._credentials,
+                        http_options=opts,
+                    )
+                elif self.settings.llm_provider == "gemini":
+                    key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+                    if not key:
+                        raise RuntimeError("GEMINI_API_KEY is not set")
+                    self._client = genai.Client(api_key=key, http_options=opts)
+                else:
+                    raise RuntimeError(f"Unsupported LLM_PROVIDER: {self.settings.llm_provider}")
+            return self._client
 
     def generate_json(self, sys_prompt: str, user_prompt: str, schema: dict[str, Any]) -> LLMResult:
         if self.settings.llm_provider == "agy":

@@ -45,32 +45,6 @@ def _make_gcloud_credentials():
     return Credentials(token=token)
 
 
-class BenchLLMClient(LLMClient):
-    """LLMClient that supports gcloud access-token fallback and tracks raw stats."""
-
-    def __init__(self, settings: Settings, creds=None):
-        super().__init__(settings)
-        self._creds = creds
-
-    def _get_genai_client(self):
-        if self._genai_client is None and self.settings.llm_provider == "vertex":
-            from google import genai
-            from google.genai import types
-
-            http_options = types.HttpOptions(
-                timeout=self.settings.llm_timeout_seconds * 1000
-            )
-            self._genai_client = genai.Client(
-                vertexai=True,
-                project=self.settings.gcp_project,
-                location=self.settings.vertex_location,
-                credentials=self._creds,
-                http_options=http_options,
-            )
-            return self._genai_client
-        return super()._get_genai_client()
-
-
 def _format_hint_md(hint_data: dict[str, Any]) -> str:
     lines = [f"💡 **教練提示**：{hint_data.get('diagnosis', '')}"]
     for i, opt in enumerate(hint_data.get("options", [])):

@@ -22,4 +22,4 @@ USER appuser
 
 EXPOSE 8080
 
-CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn backend.app:app --host 0.0.0.0 --port ${PORT:-8080} --log-level warning"]
+CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn backend.app:app --host 0.0.0.0 --port ${PORT:-8080} --log-level warning --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1,::1,10.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.168.0.0/16,fc00::/7}\""]
