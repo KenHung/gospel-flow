@@ -7,9 +7,9 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-import sim_state as ss
+from backend import state as ss
 
-REF_DIR = Path(__file__).resolve().parent.parent / "references"
+PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 OPENER_REPLY = "好呀，咩問題？"
 SCHEMAS = ss.schemas()
 CATALOG = ss.catalog()
@@ -17,7 +17,7 @@ RULES = {
     m[1]: m[2].strip()
     for m in re.finditer(
         r"(?ms)^## (\w+)\n(.*?)(?=^## |\Z)",
-        (REF_DIR / "rules.md").read_text(encoding="utf-8"),
+        (PROMPTS_DIR / "rules.md").read_text(encoding="utf-8"),
     )
 }
 PREM_DESC = ", ".join(f"{k} {v['label']}" for k, v in ss.PREM_META.items())

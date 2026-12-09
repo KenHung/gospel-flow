@@ -173,10 +173,16 @@ def test_cors_github_pages_and_static_security():
     assert pre.status_code == 200
     assert pre.headers.get("access-control-allow-origin") == "https://kenhung.github.io"
 
-    # Public static asset works, internal files blocked
+    # Public static assets under web/ work, internal files blocked
+    assert client.get("/").status_code == 200
     assert client.get("/roleplay.html").status_code == 200
+    assert client.get("/css/common.css").status_code == 200
+    assert client.get("/js/roleplay.js").status_code == 200
+    assert client.get("/data/premises.json").status_code == 200
+    assert client.get("/decks/manifest.json").status_code == 200
     assert client.get("/.git/config").status_code == 404
     assert client.get("/backend/app.py").status_code == 404
+    assert client.get("/Dockerfile").status_code == 404
 
 
 def test_rate_limit_and_daily_budget_circuit_breaker():

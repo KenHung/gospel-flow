@@ -1,24 +1,41 @@
-# Recall — Flashcards
+# NeedGod Gospel Flow
 
-A small, build-free flashcard app for reviewing **multiple-choice** and **open-ended** questions. It loads decks from JSON files and runs entirely as static files, so it hosts cleanly on **GitHub Pages**.
+Cantonese/Traditional Chinese evangelism guide, interactive flow diagram, flashcard review app, and AI roleplay simulator based on [needgod.net](https://www.needgod.net/).
 
-- **No build step.** Just HTML, CSS, and JavaScript — [Vue 3](https://vuejs.org/) and [Pico CSS](https://picocss.com/) are loaded from a CDN.
-- **Multiple decks at once.** Select any combination of decks, optionally shuffle, and study them as one queue.
-- **Two card types.** Multiple choice (click an option for instant feedback) and open-ended (think, then reveal the answer).
+- **Static frontend (`web/`)**: Build-free HTML, CSS, and JavaScript (Vue 3 + Pico CSS via CDN), deployed to **GitHub Pages** via `.github/workflows/pages.yml`.
+- **Roleplay backend (`backend/`)**: FastAPI + Uvicorn service backed by Vertex AI / Gemini and Firestore, deployed to **Cloud Run** via `deploy/deploy.sh`.
 
-## Run it locally
+## Run locally
 
-The app fetches JSON at runtime, which browsers block on `file://`, so serve the folder over HTTP:
+### Static site only (Flow diagram, Questions, Flashcards)
 
 ```bash
-python3 -m http.server 8000
+python3 -m http.server -d web 8000
 ```
 
-Then open <http://localhost:8000/>.
+Open <http://localhost:8000/>.
 
-## Add your own deck
+### Full stack (including AI Roleplay simulator)
 
-1. Create a JSON file in `decks/`, e.g. `decks/history.json`:
+```bash
+uv run python -m backend
+```
+
+Open <http://127.0.0.1:8000/roleplay.html>.
+
+## Test & validate
+
+```bash
+# Backend + state engine unit tests
+uv run pytest
+
+# Validate flashcard decks against web/decks/card.schema.json & check EN/ZH alignment
+uv run --with jsonschema python scripts/check_decks.py
+```
+
+## Add a flashcard deck
+
+1. Create a JSON file in `web/decks/`, e.g. `web/decks/history.json`, matching `web/decks/card.schema.json`:
 
    ```json
    {
@@ -40,7 +57,7 @@ Then open <http://localhost:8000/>.
    }
    ```
 
-2. Register it in `decks/manifest.json`:
+2. Register it in `web/decks/manifest.json` (paths relative to `web/`):
 
    ```json
    {
@@ -50,32 +67,37 @@ Then open <http://localhost:8000/>.
    }
    ```
 
-### Card schema
+3. Run `uv run --with jsonschema python scripts/check_decks.py`.
 
-| Field         | Type       | Applies to | Description                                          |
-| ------------- | ---------- | ---------- | ---------------------------------------------------- |
-| `type`        | string     | both       | `"mc"` or `"open"`.                                  |
-| `question`    | string     | both       | The prompt shown on the card.                        |
-| `options`     | string[]   | `mc`       | Answer choices.                                      |
-| `answer`      | number     | `mc`       | 0-based index of the correct option in `options`.    |
-| `answer`      | string     | `open`     | The answer text revealed on demand.                  |
-| `explanation` | string     | both       | Optional note shown after the card is answered.      |
+## Deployment
 
-## Deploy to GitHub Pages
-
-1. Push this folder to a GitHub repository (files at the repo root).
-2. In the repo, go to **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, select your branch (e.g. `main`) and the `/ (root)` folder, then **Save**.
-4. Your app will be live at `https://<your-username>.github.io/<repo-name>/`.
-
-All asset and deck paths are relative, so it works whether the site is served from a domain root or a `/<repo-name>/` subpath.
+- **Frontend (GitHub Pages)**: In GitHub **Settings → Pages**, set **Source** to **GitHub Actions**. Pushes to `main` touching `web/` automatically publish `web/` via `.github/workflows/pages.yml`.
+- **Backend (Cloud Run)**: Run `./deploy/setup_gcp.sh` once, then `./deploy/deploy.sh`.
 
 ## Project layout
 
-```
-index.html            # markup + Vue template
-app.js                # Vue app: loading, selection, navigation
-flashcards.css        # theme on top of Pico CSS
-decks/manifest.json   # list of available decks
-decks/*.json          # the decks themselves
+```text
+web/                        # Static site published to GitHub Pages
+  index.html                # Flow diagram + NeedGod guide
+  questions.html            # Question list rendered from web/data/questions.md
+  flashcards.html           # Vue 3 flashcard review app
+  roleplay.html             # AI roleplay simulator UI
+  css/                      # common.css, home.css, questions.css, flashcards.css, roleplay.css
+  js/                       # nav.js, diagram.js, questions.js, flashcards.js, roleplay.js
+  data/                     # Runtime shared data (premises.json, questions.md)
+  decks/                    # Flashcard decks, manifest.json, card.schema.json
+backend/                    # FastAPI server + NeedGod roleplay engine
+  __main__.py               # Local server entrypoint (`uv run python -m backend`)
+  app.py                    # FastAPI routes & static serving (local dev)
+  config.py                 # Env-driven Settings & cost estimation
+  engine.py                 # LLM turn / persona / hint / debrief orchestration
+  state.py                  # Deterministic premise state machine & CLI (`python3 -m backend.state`)
+  llm.py                    # Vertex AI / Gemini / agy LLM client
+  store.py                  # Firestore & in-memory session storage
+  prompts/                  # Shared roleplay rules, rebuttals, and JSON schemas
+tests/                      # Unified pytest suite (test_backend.py, test_state.py)
+scripts/                    # Verification, deck linting, and model benchmarking CLIs
+deploy/                     # GCP setup & Cloud Run deployment scripts
+docs/                       # Human reference scripts & palette docs
+.agents/                    # Project-local agent & skill definitions
 ```

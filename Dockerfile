@@ -12,11 +12,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-# Copy backend code, docs, and roleplay skill references (preserving symlinks to docs/)
+# Copy backend package (including prompts/) and shared static data
 COPY backend ./backend
-COPY roleplay_server.py ./
-COPY docs ./docs
-COPY .agents/skills/needgod-roleplay-sim ./.agents/skills/needgod-roleplay-sim
+COPY web/data ./web/data
 
 # Run as non-root user
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app

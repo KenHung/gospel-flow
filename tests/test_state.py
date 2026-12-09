@@ -1,6 +1,5 @@
-"""Unit tests for sim_state.py, CLI formats, and shared skill references."""
+"""Unit tests for backend.state, CLI formats, and shared prompt/data references."""
 
-import importlib.util
 import inspect
 import json
 import re
@@ -9,13 +8,9 @@ import sys
 from pathlib import Path
 import pytest
 
-SCRIPT = (
-    Path(__file__).resolve().parents[2] / "needgod-roleplay-sim/scripts/sim_state.py"
-)
-spec = importlib.util.spec_from_file_location("sim_state", SCRIPT)
-ss = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ss)
+from backend import state as ss
 
+ROOT = Path(__file__).resolve().parent.parent
 LAW_DONE, ALL = "P0,P1a,P1b,P1c,P1d", ",".join(ss.PREMISES)
 
 
@@ -26,7 +21,10 @@ def state(tmp_path):
 
 def cli(*args):
     p = subprocess.run(
-        [sys.executable, str(SCRIPT), *args], capture_output=True, text=True
+        [sys.executable, "-m", "backend.state", *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     )
     assert p.returncode == 0, p.stderr or p.stdout
     return p.stdout
@@ -184,11 +182,13 @@ def test_conclusions_catalog_and_shared_refs():
     cat = ss.catalog()
     assert {"Q1", "Q34"} <= set(cat["questions"]) and cat["objections"]
     assert (
-        ss.PREMISES_JSON_PATH.is_symlink()
-        and ss.QUESTIONS_MD_PATH.is_symlink()
-        and ss.REBUTTALS_MD_PATH.exists()
+        ss.PREMISES_JSON_PATH.is_file()
+        and ss.PREMISES_JSON_PATH.resolve() == (ROOT / "web/data/premises.json").resolve()
+        and ss.QUESTIONS_MD_PATH.is_file()
+        and ss.QUESTIONS_MD_PATH.resolve() == (ROOT / "web/data/questions.md").resolve()
+        and ss.REBUTTALS_MD_PATH.is_file()
     )
-    rules = (ss.REFERENCES_DIR / "rules.md").read_text(encoding="utf-8")
+    rules = (ss.PROMPTS_DIR / "rules.md").read_text(encoding="utf-8")
     assert {"Listener", "Coaching", "Persona"} <= set(
         re.findall(r"^## (\w+)$", rules, re.M)
     )
@@ -265,7 +265,7 @@ def test_coaching_triggers_on_monologue_or_heavy_drift(state):
     drift_params = {"drift", "monologue", "off_script", "user_text", "user_message"}
     matched = params & drift_params
     assert matched, (
-        "sim_state.turn lacks a drift/monologue trigger parameter "
+        "backend.state.turn lacks a drift/monologue trigger parameter "
         f"(checked {sorted(drift_params)}; available: {sorted(params)})"
     )
     ss.init(state, coach="auto")

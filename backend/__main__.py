@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Entrypoint for the NeedGod roleplay backend (FastAPI + Uvicorn)."""
+"""CLI entrypoint for the NeedGod roleplay backend (`uv run python -m backend`)."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live end-to-end Playwright verification against roleplay_server.py with video + transcript."""
+"""Live end-to-end Playwright verification against `python -m backend` with video + transcript."""
 
 from __future__ import annotations
 

@@ -1,4 +1,5 @@
 .git
+.github
 .gitignore
 .venv
 venv
@@ -6,7 +7,7 @@ __pycache__
 *.py[cod]
 .pytest_cache
 .vscode
-.grok
+.agents
 .prettierignore
 .env
 .env.*
@@ -14,11 +15,9 @@ __pycache__
 tests
 scripts
 deploy
-decks
-.agents/skills/needgod-roleplay-verify
-.agents/agents
+docs
 README.md
-*.html
-*.css
-*.js
-!roleplay_server.py
+web/*.html
+web/css
+web/js
+web/decks

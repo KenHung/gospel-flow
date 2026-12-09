@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / ".agents/skills/needgod-roleplay-verify/scripts"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_transcript as ct  # noqa: E402
 from backend.app import create_app  # noqa: E402

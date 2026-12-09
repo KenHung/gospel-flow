@@ -1,10 +1,9 @@
-"""Thin FastAPI multi-user wrapper around roleplay_engine + FirestoreStore."""
+"""Thin FastAPI multi-user wrapper around backend.engine + FirestoreStore."""
 
 from __future__ import annotations
 
 import json
 import re
-import sys
 import threading
 import time
 from collections import deque
@@ -15,21 +14,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from backend.config import ROOT, SKILL_DIR, Settings
+from backend import engine as eng
+from backend import state as ss
+from backend.config import WEB_DIR, Settings
 from backend.llm import LLMClient
 from backend.store import FirestoreStore, MemoryStore, SessionConflictError, SessionNotFoundError
 
-if str(SKILL_DIR / "scripts") not in sys.path:
-    sys.path.insert(0, str(SKILL_DIR / "scripts"))
-import roleplay_engine as eng  # noqa: E402
-import sim_state as ss  # noqa: E402
-
 SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-PUBLIC_FILES = {
-    "index.html", "roleplay.html", "flashcards.html", "questions.html",
-    "common.css", "style.css", "roleplay.css", "flashcards.css", "questions.css",
-    "nav.js", "app.js", "diagram.js", "roleplay.js",
-}
 
 
 class _RateLimiter:
@@ -280,16 +271,18 @@ def create_app(settings: Settings | None = None, store: Any = None, llm_client: 
         return data
 
     if cfg.serve_static:
+        web_root = WEB_DIR.resolve()
+
         @app.get("/")
         def _root():
-            return FileResponse(ROOT / "index.html")
+            return FileResponse(web_root / "index.html")
 
         @app.get("/{rel_path:path}")
         def _static(rel_path: str):
             clean = rel_path.lstrip("/")
-            if ".." not in clean.split("/") and (clean in PUBLIC_FILES or clean.startswith(("docs/", "decks/"))):
-                target = (ROOT / clean).resolve()
-                if target.is_file() and str(target).startswith(str(ROOT.resolve())):
+            if clean and ".." not in clean.split("/"):
+                target = (web_root / clean).resolve()
+                if target.is_file() and target.is_relative_to(web_root):
                     return FileResponse(target)
             raise HTTPException(404, "not found")
 

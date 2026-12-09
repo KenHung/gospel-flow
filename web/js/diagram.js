@@ -150,7 +150,7 @@
         });
     });
 
-    fetch('./docs/premises.json')
+    fetch('./data/premises.json')
         .then(function (r) {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.json();

@@ -14,20 +14,21 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-# Index-aligned translations. Same length, same type at each index,
+# Index-aligned translations under web/. Same length, same type at each index,
 # and for multiple-choice cards the same option count and answer index.
 PAIRS = (("decks/gospel.json", "decks/gospel_zh.json"),)
 
 
-def repo_root() -> Path:
+def web_root() -> Path:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "card.schema.json").is_file() and (
-            parent / "decks" / "manifest.json"
+        web = parent / "web"
+        if (web / "decks" / "card.schema.json").is_file() and (
+            web / "decks" / "manifest.json"
         ).is_file():
-            return parent
+            return web
     sys.exit(
-        "check_decks: cannot find repo root (card.schema.json + decks/manifest.json)"
+        "check_decks: cannot find web root (web/decks/card.schema.json + web/decks/manifest.json)"
     )
 
 
@@ -38,9 +39,11 @@ def load_json(path: Path):
         raise SystemExit(f"{path}: invalid JSON ({exc})") from exc
 
 
-def deck_files(root: Path) -> list[Path]:
+def deck_files(web: Path) -> list[Path]:
     return sorted(
-        path for path in (root / "decks").glob("*.json") if path.name != "manifest.json"
+        path
+        for path in (web / "decks").glob("*.json")
+        if path.name not in ("manifest.json", "card.schema.json")
     )
 
 
@@ -155,8 +158,8 @@ def check_pairs(root: Path) -> list[str]:
 
 
 def main() -> int:
-    root = repo_root()
-    schema = load_json(root / "card.schema.json")
+    root = web_root()
+    schema = load_json(root / "decks" / "card.schema.json")
     validator = Draft202012Validator(schema)
     errors: list[str] = []
 

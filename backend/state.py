@@ -5,16 +5,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 
 DEFAULT_STATE_PATH = Path("/tmp/needgod_sim_state.json")
 DEFAULT_OPENER = "Hi, 可以問你一條問題嗎"
-REFERENCES_DIR = Path(__file__).resolve().parent.parent / "references"
-QUESTIONS_MD_PATH = REFERENCES_DIR / "questions.md"
-REBUTTALS_MD_PATH = REFERENCES_DIR / "rebuttals.md"
-PREMISES_JSON_PATH = REFERENCES_DIR / "premises.json"
-SCHEMAS_JSON_PATH = REFERENCES_DIR / "schemas.json"
+ROOT = Path(__file__).resolve().parent.parent
+PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
+DATA_DIR = Path(os.environ.get("NEEDGOD_DATA_DIR", str(ROOT / "web/data")))
+QUESTIONS_MD_PATH = DATA_DIR / "questions.md"
+PREMISES_JSON_PATH = DATA_DIR / "premises.json"
+REBUTTALS_MD_PATH = PROMPTS_DIR / "rebuttals.md"
+SCHEMAS_JSON_PATH = PROMPTS_DIR / "schemas.json"
 
 PREMISES_DATA = json.loads(PREMISES_JSON_PATH.read_text(encoding="utf-8"))
 PREM_META = PREMISES_DATA["premises"]
@@ -601,7 +604,7 @@ def format_text(cmd: str, out: dict) -> str:
         parts.append(f"--- PROGRESS_BLOCK (copy verbatim) ---\n{out['progress_block']}")
     if out.get("coaching"):
         parts.append(
-            "--- COACHING_CONTEXT (adapt per references/rules.md) ---\n"
+            "--- COACHING_CONTEXT (adapt per backend/prompts/rules.md) ---\n"
             + json.dumps(out["coaching"], ensure_ascii=False, indent=2)
         )
     return "\n\n".join(parts)

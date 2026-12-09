@@ -256,7 +256,7 @@
   }
 
   async function boot() {
-    const pdata = await api("./docs/premises.json");
+    const pdata = await api("./data/premises.json");
     PREMS = Object.fromEntries(Object.entries(pdata.premises).map(([k, v]) => [k, v.label]));
     CONCL = Object.fromEntries(Object.entries(pdata.conclusions).map(([k, v]) => [k, v.label]));
     const byStage = (obj, st) => Object.keys(obj).filter((k) => obj[k].stage === st);
@@ -338,5 +338,5 @@
   const setNav = () => document.documentElement.style.setProperty("--nav-h", document.querySelector(".site-nav").offsetHeight + "px");
   setNav(); window.addEventListener("resize", setNav);
 
-  boot().catch((e) => add("sys", "⚠ 無法連接伺服器：" + esc(e.message) + (isLocalHost ? "<br>請執行 <code>uv run python roleplay_server.py</code>" : "<br>請稍後再試或檢查網絡連線。")));
+  boot().catch((e) => add("sys", "⚠ 無法連接伺服器：" + esc(e.message) + (isLocalHost ? "<br>請執行 <code>uv run python -m backend</code>" : "<br>請稍後再試或檢查網絡連線。")));
 })();

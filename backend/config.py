@@ -7,7 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = ROOT / ".agents/skills/needgod-roleplay-sim"
+WEB_DIR = ROOT / "web"
+DATA_DIR = WEB_DIR / "data"
+PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
 USD_TO_HKD = 7.8
 MODEL_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {

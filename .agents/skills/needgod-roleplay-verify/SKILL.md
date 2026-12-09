@@ -3,20 +3,20 @@ name: needgod-roleplay-verify
 description: >-
   End-to-end verification and regression testing suite for the needgod-roleplay-sim skill.
   Use when the user asks to test, verify, benchmark, or regression-check needgod-roleplay-sim
-  across models (flash_lite, flash, pro, inherit), validate sim_state.py deterministic logic,
+  across models (flash_lite, flash, pro, inherit), validate backend/state.py deterministic logic,
   or score a recorded roleplay transcript for naturalness, NeedGod.net alignment, and spec compliance.
 ---
 # needgod-roleplay-verify
 
-> Resolve `tests/` and `scripts/check_transcript.py` relative to this `SKILL.md` directory.
+> Resolve `tests/` and `scripts/` relative to the repository root.
 
-## 1. Unit Tests (`sim_state.py`)
+## 1. Unit Tests (`backend/state.py` & `backend/`)
 
 ```bash
-uv run --offline --no-project --with pytest pytest -q tests
+uv run pytest -q tests/test_state.py tests/test_backend.py
 ```
 
-(Drop `--offline` if `pytest` is not yet cached.) Report all test failures; fix failures in `../needgod-roleplay-sim/scripts/sim_state.py` before running the live test **unless** the user explicitly requested verification without modifying the roleplay skill.
+Report all test failures; fix failures in `backend/state.py` before running the live test **unless** the user explicitly requested verification without modifying the roleplay engine.
 
 ## 2. Live Subagent Matrix
 
@@ -55,13 +55,13 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
 
 ## 4. Web App Playwright Verification (Frontend + Live E2E)
 
-Verify `roleplay.html` + `roleplay.js` + `roleplay_server.py` with Playwright and optional video evidence (`--video-dir`):
+Verify `web/roleplay.html` + `web/js/roleplay.js` + `python -m backend` with Playwright and optional video evidence (`--video-dir`):
 
 1. **Deterministic UI suite** (mocked `/api/*`, 0 LLM calls):
    ```bash
    uv run --no-project --with playwright python3 scripts/test_web_ui.py --url http://127.0.0.1:8000 --video-dir /tmp/rp_videos
    ```
-2. **Live E2E browser run** (against running `python3 roleplay_server.py`, exports transcript for `check_transcript.py`):
+2. **Live E2E browser run** (against running `uv run python -m backend`, exports transcript for `check_transcript.py`):
    ```bash
    uv run --no-project --with playwright python3 scripts/verify_web_e2e.py --url http://127.0.0.1:8000 --video-dir /tmp/rp_videos --transcript /tmp/rp_web_transcript.md
    python3 scripts/check_transcript.py --transcript /tmp/rp_web_transcript.md
