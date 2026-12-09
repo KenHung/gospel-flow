@@ -95,7 +95,7 @@ backend/                    # FastAPI server + NeedGod roleplay engine
   llm.py                    # Vertex AI / Gemini / agy LLM client
   store.py                  # Firestore & in-memory session storage
   prompts/                  # Shared roleplay rules, rebuttals, and JSON schemas
-tests/                      # Unified pytest suite (test_backend.py, test_state.py)
+tests/                      # Unit-of-work pytest suite (conversation flow, API guards, skill CLI, LLM adapter)
 deploy/                     # GCP setup & Cloud Run deployment scripts
 docs/                       # Human reference scripts & palette docs
 .agents/                    # Project-local agents & self-contained skills (decks, roleplay-sim, roleplay-verify)

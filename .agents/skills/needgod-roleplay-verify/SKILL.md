@@ -10,10 +10,10 @@ description: >-
 
 > Resolve `scripts/` relative to this `SKILL.md` directory; run `pytest` from the repository root.
 
-## 1. Unit Tests (`backend/state.py` & `backend/`)
+## 1. Unit Tests (`backend/`)
 
 ```bash
-uv run pytest -q tests/test_state.py tests/test_backend.py
+uv run pytest -q
 ```
 
 Report all test failures; fix failures in `backend/state.py` before running the live test **unless** the user explicitly requested verification without modifying the roleplay engine.
