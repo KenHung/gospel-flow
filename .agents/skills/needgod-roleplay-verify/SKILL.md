@@ -8,7 +8,7 @@ description: >-
 ---
 # needgod-roleplay-verify
 
-> Resolve `tests/` and `scripts/` relative to the repository root.
+> Resolve `scripts/` relative to this `SKILL.md` directory; run `pytest` from the repository root.
 
 ## 1. Unit Tests (`backend/state.py` & `backend/`)
 
@@ -65,4 +65,8 @@ Verify `web/roleplay.html` + `web/js/roleplay.js` + `python -m backend` with Pla
    ```bash
    uv run --no-project --with playwright python3 scripts/verify_web_e2e.py --url http://127.0.0.1:8000 --video-dir /tmp/rp_videos --transcript /tmp/rp_web_transcript.md
    python3 scripts/check_transcript.py --transcript /tmp/rp_web_transcript.md
+   ```
+3. **Model benchmark** (against Vertex AI Gemini candidates):
+   ```bash
+   uv run python scripts/benchmark_models.py --help
    ```

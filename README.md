@@ -30,7 +30,7 @@ Open <http://127.0.0.1:8000/roleplay.html>.
 uv run pytest
 
 # Validate flashcard decks against web/decks/card.schema.json & check EN/ZH alignment
-uv run --with jsonschema python scripts/check_decks.py
+uv run --with jsonschema python .agents/skills/decks/scripts/check_decks.py
 ```
 
 ## Add a flashcard deck
@@ -67,7 +67,7 @@ uv run --with jsonschema python scripts/check_decks.py
    }
    ```
 
-3. Run `uv run --with jsonschema python scripts/check_decks.py`.
+3. Run `uv run --with jsonschema python .agents/skills/decks/scripts/check_decks.py`.
 
 ## Deployment
 
@@ -96,8 +96,7 @@ backend/                    # FastAPI server + NeedGod roleplay engine
   store.py                  # Firestore & in-memory session storage
   prompts/                  # Shared roleplay rules, rebuttals, and JSON schemas
 tests/                      # Unified pytest suite (test_backend.py, test_state.py)
-scripts/                    # Verification, deck linting, and model benchmarking CLIs
 deploy/                     # GCP setup & Cloud Run deployment scripts
 docs/                       # Human reference scripts & palette docs
-.agents/                    # Project-local agent & skill definitions
+.agents/                    # Project-local agents & self-contained skills (decks, roleplay-sim, roleplay-verify)
 ```

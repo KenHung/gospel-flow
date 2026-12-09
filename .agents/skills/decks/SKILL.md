@@ -29,7 +29,7 @@ Then use `http://localhost:8000/`.
 Before finishing a deck or manifest change, run:
 
 ```bash
-uv run --with jsonschema python scripts/check_decks.py
+uv run --with jsonschema python .agents/skills/decks/scripts/check_decks.py
 ```
 
 The script validates every `web/decks/*.json` except `manifest.json` and `card.schema.json` against `web/decks/card.schema.json`, rejects an `mc` answer index past the last option, checks manifest paths, and checks the translation pair. Fix failures. Do not weaken the script to match a broken deck.

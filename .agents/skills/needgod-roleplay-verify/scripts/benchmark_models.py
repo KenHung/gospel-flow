@@ -14,9 +14,10 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_DIR = Path(__file__).resolve().parent
+ROOT = next(p for p in SCRIPT_DIR.parents if (p / "pyproject.toml").is_file())
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(SCRIPT_DIR))
 
 import check_transcript as ct  # noqa: E402
 from backend.app import create_app  # noqa: E402

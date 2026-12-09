@@ -13,7 +13,6 @@ __pycache__
 .env.*
 *.log
 tests
-scripts
 deploy
 docs
 README.md
