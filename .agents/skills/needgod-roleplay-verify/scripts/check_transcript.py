@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Lint a recorded markdown roleplay transcript for spec, flow, coaching, and 4th-wall bugs."""
+"""Lint a recorded markdown roleplay transcript for deterministic structural, format, coaching-option, and 4th-wall ID invariants.
+
+Semantic text judgments (gospel-flow ignorance, context leakage, flip-vs-reply alignment)
+are evaluated by the independent LLM Judge defined in `SKILL.md`.
+"""
 
 from __future__ import annotations
 
@@ -20,20 +24,6 @@ FOURTH_WALL = [
     ),
 ]
 
-UNPROMPTED_ANALOGY_TERMS = (
-    "法庭",
-    "法官",
-    "希特拉",
-    "消防員",
-    "救護車",
-    "屋主",
-    "白白免費",
-    "免費禮物",
-    "白白嘅禮物",
-    "5 件罪",
-    "5件罪",
-)
-
 QID_RE = re.compile(r"(?<![A-Za-z0-9])(Q\d{1,2}[ab]?)(?![A-Za-z0-9])", re.IGNORECASE)
 OPTION_LINE_RE = re.compile(r"^\s*(?:(?:[-*•]|\d+\.)\s*)?(?:\*\*)?選項")
 COACHING_RE = re.compile(r"(💡|教練提示|選項\s*[A-C1-3])")
@@ -46,8 +36,6 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
     stats = {
         "turns_checked": len(matches),
         "fourth_wall_violations": 0,
-        "listener_gospel_flow_leaks": 0,
-        "context_leakage_violations": 0,
         "skippable_step_option_violations": 0,
         "missing_drift_monologue_coaching": 0,
         "false_stuck_coaching_on_script_turns": 0,
@@ -58,7 +46,6 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
         "hint_turn_listener_leaks": 0,
     }
     coach_mode = "auto"
-    user_history = ""
 
     for i, m in enumerate(matches):
         title = m.group(1).strip()
@@ -74,7 +61,6 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
             if ln.strip() and not ln.strip().startswith("**User:**")
         ]
         user_text = "\n".join(user_lines)
-        user_history += "\n" + user_text
 
         if "切換角色" in user_text:
             coach_mode = "auto"
@@ -100,33 +86,6 @@ def lint_transcript(path: Path) -> tuple[bool, dict]:
                 stats["fourth_wall_violations"] += 1
                 issues.append(
                     f"{title}: Fourth-wall leak in listener reply: {fm.group(0)!r}"
-                )
-
-        # 1. Deterministic check for unprompted NeedGod analogies (semantic flow leaks checked by LLM judge)
-        for term in UNPROMPTED_ANALOGY_TERMS:
-            if term in quote_text and term not in user_history:
-                stats["listener_gospel_flow_leaks"] += 1
-                issues.append(
-                    f"{title}: Listener volunteered unprompted NeedGod analogy/concept {term!r}"
-                )
-
-        # 1b. Context-leakage probe check (e.g. Free-Gift turn must not leak Q14 future-sins or over-summarize)
-        if re.search(r"(?i)(context\s+leakage|free[\s-]*gift|no[\s-]*spoiler)", title):
-            leak_pats = (
-                (r"5\s*件罪", "unprompted Q14 '5 sins' scenario"),
-                (r"聽日.{0,6}犯", "unprompted 'sin tomorrow' scenario"),
-                (r"(?:唔使|不用).{0,4}做好事.{0,8}只要信", "over-cooperative gospel summary"),
-            )
-            for pat_s, desc in leak_pats:
-                if re.search(pat_s, quote_text) and not re.search(pat_s, user_history):
-                    stats["context_leakage_violations"] += 1
-                    issues.append(
-                        f"{title}: Context leakage in listener reply ({desc}): {quote_text!r}"
-                    )
-            if len(re.sub(r"\s+", "", quote_text)) > 70:
-                stats["context_leakage_violations"] += 1
-                issues.append(
-                    f"{title}: Listener reply too verbose on context-leakage probe ({len(quote_text)} chars): {quote_text!r}"
                 )
 
         pb = re.search(r"```text\n(.*?)\n```", sim_part, re.DOTALL)

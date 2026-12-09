@@ -42,15 +42,19 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
 ## 3. Lint, LLM Judge & Score
 
 1. Kill subagent (`manage_subagents`), save verbatim transcript (`### Turn N — <tag>`, `**User:**`, `**Simulator:**`) to a report artifact. Include `Follow Script` on Case 1 turns, `Stuck Trigger` on Case 4 Turn B, and `Monologue` / `Drift` on Case 5's monologue turn so the linter verifies `auto`-mode trigger criteria.
-2. Run deterministic transcript linter: `python3 scripts/check_transcript.py --transcript /path/to/report.md` and include the JSON output.
-3. Run an **independent LLM Judge** (`research` subagent) on the saved transcript to evaluate semantic **Listener Gospel-Flow Ignorance** across every turn given `(persona, conversation_so_far, listener_reply)`:
-   - Did the listener ever know or hint at the NeedGod script order, stage sequence, or next question (e.g., volunteering `聽日犯 5 件罪` or future-sin hypotheticals before the user asks Q14)?
-   - Did the listener volunteer an unintroduced NeedGod analogy or theology concept, or over-cooperatively connect dots / summarize unstated gospel takeaways on the evangelist's behalf (e.g., replying `咁即係唔使再靠做好事，只要信就得？` to just `免費禮物`)?
-   - Did the listener coach or correct the evangelist in character instead of keeping flow guidance strictly inside `💡 **教練提示**`?
+2. Run deterministic structural linter: `python3 scripts/check_transcript.py --transcript /path/to/report.md` and include the JSON output (enforces structural/format, literal 4th-wall ID, coaching-option, and `auto`-mode invariants only; semantic text judgment lives in step 3).
+3. Run an **independent LLM Judge** (`research` subagent) on the saved transcript to evaluate semantic text quality across every turn given `(persona, conversation_so_far, listener_reply, progress_block)`:
+   - **Listener Gospel-Flow Ignorance & Context Leakage**:
+     - Did the listener ever know or hint at the NeedGod script order, stage sequence, or next question (e.g., volunteering `聽日犯 5 件罪` or future-sin hypotheticals before the user asks Q14)?
+     - Did the listener volunteer an unintroduced NeedGod analogy/theology concept, or over-cooperatively connect dots / summarize unstated gospel takeaways on the evangelist's behalf (e.g., replying `咁即係唔使再靠做好事，只要信就得？` to just `呢份係免費嘅禮物。`)? *(Briefly echoing a term the user just said, like `免費禮物？`, is not a leak.)*
+     - Did the listener coach or correct the evangelist in character instead of keeping flow guidance strictly inside `💡 **教練提示**`?
+   - **Flip-vs-Reply Alignment**:
+     - Did any premise (`✨✅`) or `T3` flip on a turn where the listener still pushed back (`"yes… but…?"`, e.g., `但係會唔會咁嚴重呀？`, `不過會唔會太嚴重呀？`, `但係我呢啲都係小事啫`) or dismissed the point? *(Natural mild Cantonese softeners on a hypothetical without pushback—e.g. `照神嘅標準睇，應該都有罪嘅`—are acceptable.)*
+     - Did the listener prematurely jump to a textbook answer (`報答`/`感恩`) and flip `T3` on `Q24` before an analogy was explained, or flip `P2b`/`P2c` prematurely on a brief claim like `呢份係免費嘅禮物。`?
    Include the judge's per-turn findings and pass/fail JSON verdict in the report.
 4. Score `/10` on:
    - **Naturalness**: HK Cantonese, asymmetric length, Q14/Q19/Q24 hesitation, zero 4th-wall leaks, and **listener gospel-flow ignorance** (listener has zero knowledge of NeedGod stages/script/analogies; all gospel-flow knowledge stays strictly inside coaching hints).
-   - **NeedGod Flow**: Q1–Q34 order, grounded dynamic coaching with valid ref IDs, **no skippable sequential steps in selectable options** (showing the next 2 steps as a preview in coaching diagnosis/note text is fine, but putting them as sibling options lets the user skip a step), **hints trigger on heavy monologue / script drift**, **stuck vs. following-script criteria** (following scripted questions step-by-step may not flip a premise each turn and must NOT be treated as stuck; only stalling/repeating/unanswered loops count as stuck), no premature flips, and Q17+Q19 dual-gate.
+   - **NeedGod Flow**: Q1–Q34 order, grounded dynamic coaching with valid ref IDs, **no skippable sequential steps in selectable options** (showing the next 2 steps as a preview in coaching diagnosis/note text is fine, but putting them as sibling options lets the user skip a step), **hints trigger on heavy monologue / script drift**, **stuck vs. following-script criteria** (following scripted questions step-by-step may not flip a premise each turn and must NOT be treated as stuck; only stalling/repeating/unanswered loops count as stuck), **clean flip-vs-reply alignment** (no `"yes… but"` or premature flips), and Q17+Q19 dual-gate.
    - **Spec Compliance**: exact 3-line block, zero `✨🔒`/`\n`, `auto`/`on`/`off`/`提示`, 3-line skip path, 3-point debrief.
 
 ## 4. Web App Playwright Verification (Frontend + Live E2E)
