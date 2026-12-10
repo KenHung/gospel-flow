@@ -464,6 +464,9 @@ def apply_turn(
         guardrail = "stage3_to_4"
         blocked.add("栽培")
 
+    if "P1d" in flips and not all(s["premises"][k] for k in ("P1a", "P1b", "P1c")):
+        flips = [f for f in flips if f != "P1d"]
+
     flipped = {f for f in flips if not s["premises"][f]}
     for f in flipped:
         s["premises"][f] = True

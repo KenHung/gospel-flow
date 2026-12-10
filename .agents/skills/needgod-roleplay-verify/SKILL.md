@@ -50,6 +50,7 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
      - Did the listener coach or correct the evangelist in character instead of keeping flow guidance strictly inside `💡 **教練提示**`?
    - **Flip-vs-Reply Alignment**:
      - Did any premise (`✨✅`) or `T3` flip on a turn where the listener still pushed back (`"yes… but…?"`, e.g., `但係會唔會咁嚴重呀？`, `不過會唔會太嚴重呀？`, `但係我呢啲都係小事啫`) or dismissed the point? *(Natural mild Cantonese softeners on a hypothetical without pushback—e.g. `照神嘅標準睇，應該都有罪嘅`—are acceptable.)*
+     - Did agreeing with an earthly/hypothetical analogy step alone (e.g., a human judge must rule by law, a building needs a builder, a fine is paid) prematurely flip a premise before it was bridged to God and personally conceded, or bundle unrelated premises together?
      - Did the listener prematurely jump to a textbook answer (`報答`/`感恩`) and flip `T3` on `Q24` before an analogy was explained, or flip `P2b`/`P2c` prematurely on a brief claim like `呢份係免費嘅禮物。`?
    Include the judge's per-turn findings and pass/fail JSON verdict in the report.
 4. Score `/10` on:

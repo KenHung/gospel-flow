@@ -76,6 +76,28 @@ def test_turn_coaching_triggers_and_modes(
         assert out["coaching"]["reason"] == expected_reason
 
 
+@pytest.mark.parametrize(
+    ("initial", "flips", "expected_flipped"),
+    [
+        (["P0"], ["P1a", "P1d"], ["P1a"]),
+        (["P0", "P1a"], ["P1d"], []),
+        (["P0", "P1a", "P1b"], ["P1c", "P1d"], ["P1c"]),
+    ],
+    ids=["before_p1a", "after_p1a_only", "same_turn_as_p1c"],
+)
+def test_p1d_cannot_flip_before_p1a_p1b_p1c_are_established(
+    env, initial, flips, expected_flipped
+):
+    _, headers = env.init(persona_json={"label": "阿明", "premises": initial})
+    env.llm.responses.append(turn_reply(flip=flips))
+
+    out = env.client.post("/api/turn", json={"text": "法庭比喻"}, headers=headers).json()
+
+    assert out["newly_flipped"] == expected_flipped
+    assert out["premises"]["P1d"] is False
+    assert out["conclusions"]["T1"] is False
+
+
 def test_deriving_t1_renders_sparkle_without_glitched_lock(env):
     _, headers = env.init(
         persona_json={"label": "阿明", "premises": ["P0", "P1a", "P1b", "P1c"]}
