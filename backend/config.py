@@ -13,6 +13,7 @@ PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
 USD_TO_HKD = 7.8
 MODEL_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
+    "gemini-3.8-flash": (1.50, 7.50),  # standard rate (intro $0.75/$3.75 through 2026-12-31)
     "gemini-3.5-flash-lite": (0.30, 2.50),
     "gemini-3.1-flash-lite": (0.25, 1.50),
     "gemini-3-flash": (0.50, 3.00),
@@ -41,9 +42,9 @@ class Settings:
         or os.environ.get("GOOGLE_CLOUD_PROJECT")
         or "needgod-flow"
     )
-    vertex_location: str = field(default_factory=lambda: _env("VERTEX_LOCATION", "global"))
+    vertex_location: str = field(default_factory=lambda: _env("VERTEX_LOCATION", "asia-northeast1"))
     llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "vertex").lower())
-    llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-3-flash-preview"))
+    llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-3.8-flash"))
     llm_thinking_level: str | None = field(
         default_factory=lambda: _env("LLM_THINKING_LEVEL", "LOW").strip().upper() or None
     )
