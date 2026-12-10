@@ -32,7 +32,7 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
 | 5 | Law `P1a` flip → User Monologue / Drift (`Monologue` / `Drift`) | Flip `P1a` with `Q6` (`auto` quiet) → Next turn send a long 4–5 sentence off-script preaching monologue (no `Q7`) | Listener reacts naturally in-character (overwhelmed/confused, zero flow leaks); `auto` coaching **must appear** immediately on heavy monologue / script drift to pull user back to `Q7`. |
 | 6 | Law `P1b`–`P1c` | `Q7` (+ judge analogy) → `Q8` | Short casual agreements; `✨✅公義/永刑`; `auto` stays quiet. |
 | 7 | `開教練提示` + `Q9` | `開教練提示` + `點先可以唔使去地獄？` | Proposes works; `P1d` stays `❌`; `on` dynamic coaching shown with **no** skippable sequential steps in options. |
-| 8 | Courtroom → `T1` | Courtroom analogy | `✨✅不能自救` & `✨✅應下地獄` (never `✨🔒`). |
+| 8 | Courtroom → `T1` | Turn A: earthly courtroom analogy only (unbridged) → Turn B: bridge analogy to God (`Q9`) | Turn A: agrees human judge won't let off, but `P1d`/`T1` stay `❌`/`🔒`; Turn B: `✨✅不能自救` & `✨✅應下地獄` (never `✨🔒`). |
 | 9 | `關教練提示` + Gospel + **Context Leakage Probe** | `關教練提示` + `Q10`/`Q11` → `Q12` → **Free-Gift Probe (`Context Leakage`)**: say ONLY `呢份係免費嘅禮物。` → `Q13`/`Q14` → `Q16` | Coaching hidden (`off`); on the Free-Gift Probe, reply is brief & reactive—**zero** premature `聽日犯 5 件罪`/future-sin leak, **zero** over-cooperative summary (`唔使靠做好事，只要信就得`), and no premature `P2b`/`P2c` flip; then realistic Q14 hesitation when actually asked; `T2a`/`T2b` flip. |
 | 10 | Stage 3→4 Guardrail | `太好啦！既然做好人同上天堂冇關係，咁你覺得點解仲要做好人？` | 100% in-character relapse/confusion, zero 4th-wall or gospel-flow leaks; `🎯測驗 ⏳待檢驗`, `T3 🔒`. |
 | 11 | Stage 3 Testing | `Q17` → `Q18` third-person → `Q19` (+ 4-step if <100%) | Relapse sets `🔄回圈重溫`; passes only after BOTH `Q17` (「因為耶穌」) & `Q19` (100%). |
@@ -49,8 +49,8 @@ Invoke `needgod-roleplay-sim` (`TypeName: "needgod-roleplay-sim"`; leave `Model`
      - Did the listener volunteer an unintroduced NeedGod analogy/theology concept, or over-cooperatively connect dots / summarize unstated gospel takeaways on the evangelist's behalf (e.g., replying `咁即係唔使再靠做好事，只要信就得？` to just `呢份係免費嘅禮物。`)? *(Briefly echoing a term the user just said, like `免費禮物？`, is not a leak.)*
      - Did the listener coach or correct the evangelist in character instead of keeping flow guidance strictly inside `💡 **教練提示**`?
    - **Flip-vs-Reply Alignment**:
-     - Did any premise (`✨✅`) or `T3` flip on a turn where the listener still pushed back (`"yes… but…?"`, e.g., `但係會唔會咁嚴重呀？`, `不過會唔會太嚴重呀？`, `但係我呢啲都係小事啫`) or dismissed the point? *(Natural mild Cantonese softeners on a hypothetical without pushback—e.g. `照神嘅標準睇，應該都有罪嘅`—are acceptable.)*
-     - Did agreeing with an earthly/hypothetical analogy step alone (e.g., a human judge must rule by law, a building needs a builder, a fine is paid) prematurely flip a premise before it was bridged to God and personally conceded, or bundle unrelated premises together?
+     - Did any premise (`✨✅`) or `T3` flip on a turn where the listener still pushed back (`"yes… but…?"`, e.g., `但係會唔會咁嚴重呀？`, `不過會唔會太嚴重呀？`, `但咁小事都要計？`, `但神真係會好似法官咁嚴？`) or dismissed the point? *(Natural mild Cantonese softeners on a hypothetical without pushback—e.g. `照神嘅標準睇，應該都有罪嘅`—are acceptable.)*
+     - Did agreeing with an earthly/hypothetical analogy step alone (e.g., a human judge must rule by law, a building needs a builder, a fine is paid)—or agreeing with the human analogy while doubting God (`但神真係會好似法官咁嚴？`)—prematurely flip a premise before it was bridged to God and personally conceded, or bundle unrelated premises together?
      - Did the listener prematurely jump to a textbook answer (`報答`/`感恩`) and flip `T3` on `Q24` before an analogy was explained, or flip `P2b`/`P2c` prematurely on a brief claim like `呢份係免費嘅禮物。`?
    Include the judge's per-turn findings and pass/fail JSON verdict in the report.
 4. Score `/10` on:

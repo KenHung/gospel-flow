@@ -170,3 +170,20 @@ def test_shared_data_prompts_schemas_and_judgment_sanitization():
     assert cleaned["flip"] == ["P1a"] and cleaned["unflip"] == ["P2c"]
     assert cleaned["objection"] is None and cleaned["stage_attempt"] is None and cleaned["testing"] is None
     assert {"flip:BAD", "unflip_non_prefulfilled:P1a", "objection:無", "stage_attempt:3", "testing:nope"} <= set(dropped)
+
+    pb_clean, pb_dropped = ss.sanitize_judgment(
+        {
+            "listener": "可能要去地獄喇……但係會唔會咁嚴重呀？",
+            "listener_pushback": True,
+            "flip": ["P1c"],
+            "testing": "q19_ok",
+            "t3": True,
+        }
+    )
+    assert pb_clean["listener_pushback"] is True
+    assert pb_clean["flip"] == [] and pb_clean["testing"] is None and pb_clean["t3"] is False
+    assert {
+        "flip_during_pushback:P1c",
+        "testing_during_pushback:q19_ok",
+        "t3_during_pushback",
+    } <= set(pb_dropped)

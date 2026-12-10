@@ -233,3 +233,49 @@ def test_custom_persona_creation_filters_invalid_fields(env):
     assert card["premises"] == ["P0"]
     assert card["objections"] == [valid_obj]
     assert card["difficulty"] == "hard"
+
+
+@pytest.mark.parametrize(
+    ("initial", "reply", "attempted_flip", "target_premise"),
+    [
+        (
+            ["P0"],
+            "咁照咁計法……神睇落可能真係算有罪嘅，但咁小事都要計？",
+            ["P1a"],
+            "P1a",
+        ),
+        (
+            ["P0", "P1a"],
+            "法官應該唔會聽啦，犯咗法點都要罰㗎啦……但神真係會好似法官咁嚴？",
+            ["P1b"],
+            "P1b",
+        ),
+        (
+            ["P0", "P1a", "P1b"],
+            "可能要去地獄喇……但係會唔會咁嚴重呀？",
+            ["P1c"],
+            "P1c",
+        ),
+    ],
+    ids=["p1a_minimizing_but", "p1b_analogy_but_god", "p1c_severity_but"],
+)
+def test_listener_pushback_blocks_premature_flip(
+    env, initial, reply, attempted_flip, target_premise
+):
+    sid, h = env.init(persona_json={"label": "阿明", "premises": initial})
+    env.llm.responses.append(
+        turn_reply(
+            listener=reply,
+            listener_pushback=True,
+            flip=attempted_flip,
+        )
+    )
+
+    out = env.client.post("/api/turn", json={"text": "測試提問"}, headers=h).json()
+
+    assert out["premises"][target_premise] is False
+    assert out["newly_flipped"] == []
+    assert (
+        f"flip_during_pushback:{target_premise}"
+        in env.store.messages(sid)[-1]["dropped_judgment_fields"]
+    )

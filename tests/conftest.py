@@ -15,6 +15,7 @@ from backend.store import MemoryStore
 def turn_reply(**overrides: Any) -> dict[str, Any]:
     return {
         "listener": "我覺得自己都算好人呀。",
+        "listener_pushback": False,
         "flip": [],
         "unflip": [],
         "progress": True,

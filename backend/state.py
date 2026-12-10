@@ -261,10 +261,25 @@ def sanitize_judgment(
         dropped.append(f"testing:{tst}")
         tst = None
 
+    listener_pushback = bool(raw.get("listener_pushback"))
+    flips = _keep(raw.get("flip"), valid_p, "flip")
+    t3_flag = bool(raw.get("t3"))
+    if listener_pushback:
+        if flips:
+            dropped.extend(f"flip_during_pushback:{p}" for p in flips)
+            flips = []
+        if tst in ("q17_ok", "q19_ok", "passed"):
+            dropped.append(f"testing_during_pushback:{tst}")
+            tst = None
+        if t3_flag:
+            dropped.append("t3_during_pushback")
+            t3_flag = False
+
     return {
         "listener": str(raw.get("listener") or "").strip(),
+        "listener_pushback": listener_pushback,
         "asked": _keep(raw.get("asked"), valid_q, "asked"),
-        "flip": _keep(raw.get("flip"), valid_p, "flip"),
+        "flip": flips,
         "unflip": unflips,
         "objection": obj or None,
         "progress": bool(raw.get("progress")),
@@ -272,7 +287,7 @@ def sanitize_judgment(
         "drift": bool(raw.get("drift")),
         "stage_attempt": sa,
         "testing": tst or None,
-        "t3": bool(raw.get("t3")),
+        "t3": t3_flag,
     }, dropped
 
 
